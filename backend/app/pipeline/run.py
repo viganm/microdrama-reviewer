@@ -17,7 +17,7 @@ import numpy as np
 
 from . import audio, faces, llm, media, signals
 from .frames import FrameStore, crop, save_jpeg
-from .inspectors import (artifacts, audio_judge, characters, continuity, lipsync, shot_log, story,
+from .inspectors import (artifacts, audio_judge, characters, colour, continuity, lipsync, shot_log, story,
                          text_audio_xcheck)
 from . import judge
 from .schema import CATEGORY_LABEL, Candidate, ReviewContext
@@ -108,7 +108,7 @@ def review(src: Path, job_dir: Path, on_progress: ProgressFn | None = None,
         stage("inspect", "running")
         with ThreadPoolExecutor(max_workers=6) as ex:
             futs = [ex.submit(_safe, m.run, ctx, errors) for m in
-                    (characters, continuity, artifacts, text_audio_xcheck, audio_judge, story)]
+                    (characters, continuity, colour, artifacts, text_audio_xcheck, audio_judge, story)]
             for f in futs:
                 cands += f.result()
         cands += lip_f.result()
@@ -201,10 +201,15 @@ def _technical(ctx: ReviewContext, e: dict) -> Candidate | None:
                          description=f"{e['detail'].capitalize()} in the middle of the episode.", severity="minor",
                          confidence=0.4, shots=[ctx.shot_at(t).index], evidence=_ev(ctx, t))
     if kind == "audio_dropout":
+        # Some mixes drop to digital silence between every line; there, silence carries no signal
+        # and the audio judge decides with context. Otherwise: silence punched into the middle of
+        # a sentence (speech right before and after, no sentence end before it) is a drop-out.
+        if sum(x["kind"] == "audio_dropout" for x in ctx.audio.events) > 4:
+            return None
         words = ctx.audio.words()
-        before = any(e["t"] - 1.2 <= w.end <= e["t"] + 0.1 for w in words)
-        after = any(e["end"] - 0.1 <= w.start <= e["end"] + 1.2 for w in words)
-        if before and after:  # silence punched into the middle of dialogue
+        before = [w for w in words if e["t"] - 0.35 <= w.end <= e["t"] + 0.1]
+        after = [w for w in words if e["end"] - 0.1 <= w.start <= e["end"] + 0.6]
+        if before and after and not before[-1].text.rstrip().endswith((".", "?", "!")):
             return Candidate(source="signals", category="audio", subtype="dropout", t=t, end=e.get("end"),
                              description=f"The dialogue cuts out for {e['end'] - t:.1f}s in the middle of the line.",
                              severity="critical", confidence=0.85, shots=[ctx.shot_at(t).index],

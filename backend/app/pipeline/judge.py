@@ -40,7 +40,10 @@ motion blur, occlusion, lighting, an angle change, an intended effect, or too tr
 make the description specific and accurate to what you see, and set severity by the rubric.
 
 Checks by note type:
-- Character notes: first decide whether the two appearances are really the same character (same role in the scene, same position in the story). Two different soldiers, guards or extras are not a consistency error. Then confirm the specific attribute change is visible and not explained by angle, lighting, expression or occlusion.
+- Character notes: decide identity from costume, hair, build, role and scene, not from the face alone. If those \
+say it is the same character but the face (or hair, outfit, age) is different, that IS the consistency error: \
+confirm it. Reject only when costume and role show two genuinely different people (two different soldiers or \
+extras), or when the difference is just angle, lighting, expression or occlusion.
 - Continuity notes: confirm both images are from the same scene and show the same object/area. A reverse angle or tighter framing that simply hides something is not a disappearance.
 - Visual defect notes: the defect must be visible in the zoom and not be motion blur or depth-of-field blur; the neighbouring frames help you tell a one-frame smear from a malformed hand.
 - Text notes: compare the claimed text with what is legible in the frames."""
@@ -54,7 +57,8 @@ class EditorialDecision(BaseModel):
 
 EDIT_SYSTEM = STRATEGIST + """
 
-Your task now is the final edit of a review before it goes to the editor. You get every verified note. Merge \
+Your task now is the final edit of a review before it goes to the editor. The review is judged on precision as \
+much as recall: a note that is wrong or not worth acting on costs as much as a missed problem. You get every verified note. Merge \
 notes that describe the same underlying problem (even if filed under different categories), drop notes that are \
 redundant or not worth an editor's time, and fix severities so they are consistent across the review. Keep every \
 distinct, actionable problem; do not drop real issues just to shorten the list. Be skeptical of notes that rest \
@@ -91,7 +95,7 @@ def _evidence_images(ctx: ReviewContext, g: list[Candidate]) -> list[dict]:
     out: list[dict] = []
     seen = set()
     if c.category in ("character", "continuity"):
-        for ev in c.evidence[:2]:
+        for ev in c.evidence[:3]:
             f = ctx.frames.get(ev.t)
             if f is None:
                 continue

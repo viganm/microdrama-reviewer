@@ -45,8 +45,9 @@ where nothing new happens (repeated reaction shots, atmosphere, no dialogue or a
 a line or reveal, ending on a hard out. Trailing off, resolving the tension, or ending mid-beat is weak.
 - Clarity: the viewer must understand who wants what. Unexplained jumps in place/time or a reveal the viewer \
 cannot parse are notes. Characters explaining things they both know is exposition.
-Only write a story note when the problem is clear; a solid episode may have none. Use the episode's own \
-moments in your description (quote the line or describe the shot)."""
+Only write a story note when the problem is clear; a solid episode may have none, and three is the most an \
+episode warrants: pick the ones that matter most for retention. Use the episode's own moments in your \
+description (quote the line or describe the shot)."""
 
 SYSTEM = STRATEGIST + "\n\nYour task now is STORY AND PACING.\n" + RULES
 
@@ -91,7 +92,7 @@ def run(ctx: ReviewContext) -> list[Candidate]:
     ctx.characters["story"] = {"logline": out.logline, "hook": out.hook_assessment,
                                "cliffhanger": out.cliffhanger_assessment}
     cands = []
-    for n in out.notes:
+    for n in sorted(out.notes, key=lambda n: -n.confidence)[:3]:
         t = float(min(max(n.t, 0.0), dur - 0.1))
         cands.append(Candidate(source="story", category="story", subtype=n.subtype, t=t,
                                end=float(min(max(n.end, t), dur)), description=n.description,

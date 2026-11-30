@@ -1,0 +1,122 @@
+{
+ "ep2_duke.inj": {
+  "ours": {
+   "gt": 8,
+   "found": 5,
+   "recall": 0.625,
+   "predicted": 19,
+   "unmatched_predictions": 14,
+   "timecode_error_mean_s": 0.2,
+   "within_1s": 5,
+   "within_2s": 5,
+   "by_category": {
+    "continuity": "0/2",
+    "visual": "2/3",
+    "audio": "2/2",
+    "character": "1/1"
+   },
+   "cost_usd": 0.8164,
+   "seconds": 96.4,
+   "matches": {
+    "3.5s lighting_jump": null,
+    "28.9s mirrored_shot": null,
+    "38.1s frozen_frame": "38.2s The picture freezes for 1.0s mid-shot while the sound carries on.",
+    "46.2s dropout": "46.2s The audio drops to silence for about a second in the middle of the flashback, right inside the line 'But he refused to consummate our marriage', then the bed comes back with a jump on the next cut.",
+    "68.5s volume_jump": "68.7s The line 'Kept thinking it was my fault' is about 12 dB hotter than the surrounding dialogue and distorts, then the next narration line drops sharply back down.",
+    "84.0s face_swap": "83.3s In the tearful close-up around 83\u201385s the heroine's face becomes rounder and younger, with a smaller nose and fuller cheeks, so she reads as a different actress from the sharp-featured woman in the same blouse and earrings moments earlier.",
+    "93.3s flash_frame": "93.3s A 2-frame flash of an unrelated image cuts into the shot.",
+    "106.7s lipsync": null
+   }
+  }
+ },
+ "ep3_pregnant_wife.inj": {
+  "ours": {
+   "gt": 8,
+   "found": 4,
+   "recall": 0.5,
+   "predicted": 21,
+   "unmatched_predictions": 17,
+   "timecode_error_mean_s": 0.11,
+   "within_1s": 4,
+   "within_2s": 4,
+   "by_category": {
+    "continuity": "1/2",
+    "visual": "2/3",
+    "audio": "1/2",
+    "character": "0/1"
+   },
+   "cost_usd": 0.0859,
+   "seconds": 49.4,
+   "matches": {
+    "4.6s lighting_jump": "4.7s The exterior shot of the car outside the building is graded deep blue like dusk, while the interior before it and the mother's close-up after it are in neutral daylight, so time of day appears to jump mid-scene; regrade it to match.",
+    "16.8s frozen_frame": "16.9s The picture freezes for 1.0s mid-shot while the sound carries on.",
+    "37.1s mirrored_shot": null,
+    "51.4s dropout": null,
+    "58.7s volume_jump": "58.4s The line \"You saved my grandfather\" is about 12 dB hotter than the rest of the dialogue and distorts, and the following line \"No gift from us is too good for you\" then drops 17 dB, so the exchange lurches loud then quiet.",
+    "63.8s lipsync": null,
+    "72.7s face_swap": null,
+    "95.8s flash_frame": "95.9s A 2-frame flash of an unrelated image cuts into the shot."
+   }
+  }
+ },
+ "ep4_mafia_don.inj": {
+  "ours": {
+   "gt": 8,
+   "found": 5,
+   "recall": 0.625,
+   "predicted": 28,
+   "unmatched_predictions": 23,
+   "timecode_error_mean_s": 0.38,
+   "within_1s": 4,
+   "within_2s": 5,
+   "by_category": {
+    "continuity": "0/2",
+    "character": "1/1",
+    "audio": "2/2",
+    "visual": "2/3"
+   },
+   "cost_usd": 0.0232,
+   "seconds": 37.4,
+   "matches": {
+    "4.8s lighting_jump": null,
+    "43.3s face_swap": "43.4s Regina's bare-shouldered ribbed tank and long hair in the embrace become a grey knit top and a shoulder-length bob in the tearful close-up that follows.",
+    "54.1s dropout": "54.1s The dialogue cuts out for 1.1s in the middle of the line.",
+    "60.7s volume_jump": "59.0s Dario's \"Stay away from my sister\" line comes in about 8 dB louder than the narration on either side, so it jumps out and the following line drops back down sharply.",
+    "78.0s frozen_frame": "78.1s The picture freezes for 1.0s mid-shot while the sound carries on.",
+    "86.2s mirrored_shot": null,
+    "94.8s lipsync": null,
+    "109.5s flash_frame": "109.5s A 2-frame flash of an unrelated image cuts into the shot."
+   }
+  }
+ },
+ "ep5_cambridge.inj": {
+  "ours": {
+   "gt": 8,
+   "found": 6,
+   "recall": 0.75,
+   "predicted": 26,
+   "unmatched_predictions": 20,
+   "timecode_error_mean_s": 0.43,
+   "within_1s": 5,
+   "within_2s": 5,
+   "by_category": {
+    "audio": "2/2",
+    "visual": "2/3",
+    "character": "1/1",
+    "continuity": "1/2"
+   },
+   "cost_usd": 0.0449,
+   "seconds": 48.3,
+   "matches": {
+    "5.8s dropout": "5.8s The audio goes dead for a second mid-scene in the garden, cutting the line 'They've already blocked every-' off mid-word.",
+    "18.3s lipsync": null,
+    "27.2s flash_frame": "27.2s A 2-frame flash of an unrelated image cuts into the shot.",
+    "38.9s face_swap": "38.9s In the visitor-pass reverse shot Damian's face becomes a soft, feminine one with blue eyes, red lipstick and a tousled crop instead of his chiselled face and slicked-back hair, so he reads as a different person.",
+    "49.1s frozen_frame": "49.1s The picture freezes for 1.0s mid-shot while the sound carries on.",
+    "56.7s mirrored_shot": "59.2s The subtitle 'Now I know how Linda got into the estate' is mirror-reversed across this close-up of the woman in bed, most likely because the shot was flipped with the captions burned in, so the line is unreadable and the shot needs re-flipping or re-captioning.",
+    "64.9s lighting_jump": null,
+    "78.8s volume_jump": "78.8s Her line 'It's still feeling sick' is noticeably louder than the rest of the breakfast conversation, and the background jumps in and out with that shot."
+   }
+  }
+ }
+}

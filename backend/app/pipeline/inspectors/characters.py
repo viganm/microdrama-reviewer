@@ -56,9 +56,10 @@ head-and-torso crop from the same moment, labelled with an appearance id like C0
 the scene it belongs to.
 
 1. Decide which groups are the same character. The recogniser can split one character into several groups when \
-the face drifts, and it can merge different people who look alike (several armoured soldiers, a crowd of \
-courtiers). Use role, costume and the scene to decide who is who; never treat two different people as one \
-character that "changed".
+the face drifts, and it can merge different people who look alike. Decide identity from costume, hair, build, \
+role and scene: if those say it is the same character but the face is different, that is a face change to report \
+(the recogniser putting it in another group is evidence of it), not a different person. Only treat appearances \
+as different people when costume and role clearly differ (several soldiers, a crowd of courtiers).
 2. For each character, establish the look shown in most appearances, then go through EVERY appearance and \
 compare it attribute by attribute: face shape and features, eye colour, hair colour/length/style/parting, \
 outfit garments and colours, accessories and distinctive marks (jewellery, horns, scars), apparent age, makeup.

@@ -75,6 +75,10 @@ def run(ctx: ReviewContext) -> list[Candidate]:
         if not 0 <= i < len(ctx.shots):
             continue
         s = ctx.shots[i]
+        if n.subtype == "missing_subtitle":
+            continue  # house style varies and 3 sampled frames per shot can miss a short subtitle
+        if n.subtype == "subtitle_mismatch":
+            n.confidence *= 0.8  # speech recognition errors look like mismatches
         if n.subtype == "missing_voice":
             # Re-listen to the shot (and its neighbours) without voice-activity gating.
             lo = ctx.shots[max(0, i - 1)].start

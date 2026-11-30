@@ -1,0 +1,234 @@
+{
+ "ep2_duke.inj": {
+  "ours": {
+   "gt": 8,
+   "found": 5,
+   "recall": 0.625,
+   "predicted": 24,
+   "unmatched_predictions": 19,
+   "timecode_error_mean_s": 0.2,
+   "within_1s": 5,
+   "within_2s": 5,
+   "by_category": {
+    "continuity": "0/2",
+    "visual": "2/3",
+    "audio": "2/2",
+    "character": "1/1"
+   },
+   "cost_usd": 1.5753,
+   "seconds": 142.3,
+   "matches": {
+    "3.5s lighting_jump": null,
+    "28.9s mirrored_shot": null,
+    "38.1s frozen_frame": "38.2s The picture freezes for 1.0s mid-shot while the sound carries on.",
+    "46.2s dropout": "46.2s The sound drops to near-silence for about a second at 46s in the middle of the line 'But he refused to consummate our marriage', then the background slams back in on the next cut, so the flashback audio needs patching.",
+    "68.5s volume_jump": "68.7s The line 'Kept thinking it was my fault' at 68.7s is about 12 dB louder than the surrounding dialogue and distorts, with the background jumping up on the cut and the next line suddenly much quieter, so the level needs rebalancing.",
+    "84.0s face_swap": "83.3s In the tearful 'Only then did I realize' close-up, the heroine turns into a visibly younger, round-faced woman with a different nose and brows, and her face looks pasted onto the body, so she reads as a different actress from her earlier crying close-up.",
+    "93.3s flash_frame": "93.3s A 2-frame flash of an unrelated image cuts into the shot.",
+    "106.7s lipsync": null
+   }
+  },
+  "baseline": {
+   "gt": 8,
+   "found": 1,
+   "recall": 0.125,
+   "predicted": 15,
+   "unmatched_predictions": 14,
+   "timecode_error_mean_s": 2.63,
+   "within_1s": 0,
+   "within_2s": 0,
+   "by_category": {
+    "continuity": "1/2",
+    "visual": "0/3",
+    "audio": "0/2",
+    "character": "0/1"
+   },
+   "cost_usd": 0.1777,
+   "seconds": 76.4,
+   "matches": {
+    "3.5s lighting_jump": null,
+    "28.9s mirrored_shot": "31.5s The subtitle \"In my past life\" is rendered mirror-reversed and unreadable.",
+    "38.1s frozen_frame": null,
+    "46.2s dropout": null,
+    "68.5s volume_jump": null,
+    "84.0s face_swap": null,
+    "93.3s flash_frame": null,
+    "106.7s lipsync": null
+   }
+  }
+ },
+ "ep3_pregnant_wife.inj": {
+  "ours": {
+   "gt": 8,
+   "found": 4,
+   "recall": 0.5,
+   "predicted": 38,
+   "unmatched_predictions": 34,
+   "timecode_error_mean_s": 0.81,
+   "within_1s": 3,
+   "within_2s": 3,
+   "by_category": {
+    "continuity": "1/2",
+    "visual": "2/3",
+    "audio": "1/2",
+    "character": "0/1"
+   },
+   "cost_usd": 1.2824,
+   "seconds": 103.0,
+   "matches": {
+    "4.6s lighting_jump": "6.7s The plaza wide of the sedan and the couple on the steps is graded deep blue dusk, but the next close-up of the woman on the same steps plays in flat grey daylight, so the time of day jumps within the scene.",
+    "16.8s frozen_frame": "16.9s The picture freezes for 1.0s mid-shot while the sound carries on.",
+    "37.1s mirrored_shot": null,
+    "51.4s dropout": null,
+    "58.7s volume_jump": "58.4s The line \"You saved my grandfather\" is about 12 dB hotter than the rest of the dialogue and distorts, and the following line \"No gift from us is too good for you\" then drops 17 dB, so the exchange lurches loud then quiet.",
+    "63.8s lipsync": null,
+    "72.7s face_swap": null,
+    "95.8s flash_frame": "95.0s The clasped-hands insert suddenly flips to an unexplained night courtyard with a woman in a gold dress on wet paving, a location and character that belong nowhere in this scene."
+   }
+  },
+  "baseline": {
+   "gt": 8,
+   "found": 1,
+   "recall": 0.125,
+   "predicted": 7,
+   "unmatched_predictions": 6,
+   "timecode_error_mean_s": 0.93,
+   "within_1s": 1,
+   "within_2s": 1,
+   "by_category": {
+    "continuity": "1/2",
+    "visual": "0/3",
+    "audio": "0/2",
+    "character": "0/1"
+   },
+   "cost_usd": 0.1516,
+   "seconds": 64.1,
+   "matches": {
+    "4.6s lighting_jump": "5.5s The arrival at the courthouse is graded as deep blue dusk, but the mother and Lucas on the same steps a second later are in flat daylight.",
+    "16.8s frozen_frame": null,
+    "37.1s mirrored_shot": null,
+    "51.4s dropout": null,
+    "58.7s volume_jump": null,
+    "63.8s lipsync": null,
+    "72.7s face_swap": null,
+    "95.8s flash_frame": null
+   }
+  }
+ },
+ "ep4_mafia_don.inj": {
+  "ours": {
+   "gt": 8,
+   "found": 5,
+   "recall": 0.625,
+   "predicted": 31,
+   "unmatched_predictions": 26,
+   "timecode_error_mean_s": 0.38,
+   "within_1s": 4,
+   "within_2s": 5,
+   "by_category": {
+    "continuity": "0/2",
+    "character": "1/1",
+    "audio": "2/2",
+    "visual": "2/3"
+   },
+   "cost_usd": 1.6817,
+   "seconds": 132.6,
+   "matches": {
+    "4.8s lighting_jump": null,
+    "43.3s face_swap": "43.4s Regina goes from a sleeveless ribbed tank and long hair in the embrace to a sleeved grey knit top and a shoulder-length bob in the tearful close-up of the same hug.",
+    "54.1s dropout": "54.1s The dialogue cuts out for 1.1s in the middle of the line.",
+    "60.7s volume_jump": "59.0s Dario's \"Stay away from my sister\" line comes in about 8 dB louder than the narration on either side, so it jumps out and the following line drops back down sharply.",
+    "78.0s frozen_frame": "78.1s The picture freezes for 1.0s mid-shot while the sound carries on.",
+    "86.2s mirrored_shot": null,
+    "94.8s lipsync": null,
+    "109.5s flash_frame": "109.5s A 2-frame flash of an unrelated image cuts into the shot."
+   }
+  },
+  "baseline": {
+   "gt": 8,
+   "found": 3,
+   "recall": 0.375,
+   "predicted": 21,
+   "unmatched_predictions": 18,
+   "timecode_error_mean_s": 0.19,
+   "within_1s": 3,
+   "within_2s": 3,
+   "by_category": {
+    "continuity": "1/2",
+    "character": "1/1",
+    "audio": "0/2",
+    "visual": "1/3"
+   },
+   "cost_usd": 0.1764,
+   "seconds": 74.2,
+   "matches": {
+    "4.8s lighting_jump": null,
+    "43.3s face_swap": "43.5s In the embrace close-ups Regina has a short bob, dark lipstick and tear streaks, which doesn't match the long-haired, bare-faced Regina in the shots before and after.",
+    "54.1s dropout": null,
+    "60.7s volume_jump": null,
+    "78.0s frozen_frame": null,
+    "86.2s mirrored_shot": "86.5s These shots are flipped horizontally, so the burned-in subtitles 'you go live that poor life' and 'I'm still too young for' read backwards.",
+    "94.8s lipsync": null,
+    "109.5s flash_frame": "109.5s An unrelated brunette in Victorian dress holding a teacup cuts in at 'he passed me a file', which confuses who is in the car."
+   }
+  }
+ },
+ "ep5_cambridge.inj": {
+  "ours": {
+   "gt": 8,
+   "found": 7,
+   "recall": 0.875,
+   "predicted": 33,
+   "unmatched_predictions": 26,
+   "timecode_error_mean_s": 0.41,
+   "within_1s": 6,
+   "within_2s": 6,
+   "by_category": {
+    "audio": "2/2",
+    "visual": "2/3",
+    "character": "1/1",
+    "continuity": "2/2"
+   },
+   "cost_usd": 1.3013,
+   "seconds": 106.6,
+   "matches": {
+    "5.8s dropout": "5.8s The dialogue cuts out for 1.0s in the middle of the line.",
+    "18.3s lipsync": null,
+    "27.2s flash_frame": "27.2s A 2-frame flash of an unrelated image cuts into the shot.",
+    "38.9s face_swap": "38.7s In the close-up the man's face turns pale and smeared with heavy red lipstick and a blurred patch across the jaw, so he reads as a different, younger person from the dark-haired man in the previous shot.",
+    "49.1s frozen_frame": "49.1s The picture freezes for 1.0s mid-shot while the sound carries on.",
+    "56.7s mirrored_shot": "59.2s The subtitle 'Now I know how Linda got into the estate' appears mirror-reversed across the woman's close-up, so the shot was flipped after subtitling and the line is unreadable; un-flip the shot or re-burn the caption.",
+    "64.9s lighting_jump": "65.0s Mid-monologue on the morning she wakes, the woman at her bedroom door is suddenly graded in cold blue night light, clashing with the warm daylight of the surrounding bedroom shots.",
+    "78.8s volume_jump": "78.8s Her line 'It's still feeling sick' is noticeably louder than the rest of the breakfast conversation, and the background jumps in and out with that shot."
+   }
+  },
+  "baseline": {
+   "gt": 8,
+   "found": 3,
+   "recall": 0.375,
+   "predicted": 7,
+   "unmatched_predictions": 4,
+   "timecode_error_mean_s": 1.42,
+   "within_1s": 2,
+   "within_2s": 2,
+   "by_category": {
+    "audio": "1/2",
+    "visual": "0/3",
+    "character": "1/1",
+    "continuity": "1/2"
+   },
+   "cost_usd": 0.1211,
+   "seconds": 51.1,
+   "matches": {
+    "5.8s dropout": "5.0s The narration line 'They've already blocked every-' is chopped off mid-word while the subtitle reads 'every way out', so the sentence audibly breaks.",
+    "18.3s lipsync": null,
+    "27.2s flash_frame": null,
+    "38.9s face_swap": "39.5s Damien turns into a different, androgynous-looking man with pale skin, heavy eye makeup and red lips for this one shot, then switches back.",
+    "49.1s frozen_frame": null,
+    "56.7s mirrored_shot": "59.5s The subtitle 'Now I know how Linda got into the estate' is rendered mirrored and unreadable.",
+    "64.9s lighting_jump": null,
+    "78.8s volume_jump": null
+   }
+  }
+ }
+}

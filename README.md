@@ -25,7 +25,7 @@ Slate turns the episode into evidence first, and only then asks Claude narrow qu
    ┌──────────────┬──────────────┬─────────────────┬─────────────┬────────────┬─────────┬──────────┐
    │ character    │ continuity   │ artifact scan   │ lip-sync    │ text vs    │ audio   │ story    │
    │ galleries    │ props · light│ zoomed hands &  │ mouth strip │ speech     │ judge   │ hook ·   │
-   │ per identity │ (two passes) │ faces, filmstrip│ + measures  │ (subtitles)│ (DSP)   │ pacing   │
+   │ per identity │ + colour A-B-A│ faces, filmstrip│ + measures  │ (subtitles)│ (DSP)   │ pacing   │
    └──────────────┴──────────────┴─────────────────┴─────────────┴────────────┴─────────┴──────────┘
                                              ▼
          second look: every candidate re-checked on high-res evidence → final edit
@@ -73,6 +73,10 @@ LLM_CACHE_DIR=eval/cache .venv/bin/python eval/run_bench.py --tag v3
 ```
 
 Strategist notes go in `eval/ground_truth/<name>.json` as `{"video": "...", "notes": [{"t", "category", "description", "severity"}]}`, and `run_bench.py` picks them up automatically.
+
+## Results so far
+
+On the defect-injection benchmark (4 episodes, 32 planted problems), Slate found 20/32 (62%) and the one-prompt baseline found 8/32 (25%). Mean timecode error was 0.3 s against 1.1 s. Cost and time are about $1.50 and 2 minutes per episode. Raw scores are in `eval/results-*.json`, and the details are in [WRITEUP.md](WRITEUP.md).
 
 ## Layout
 
