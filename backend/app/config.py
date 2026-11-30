@@ -42,10 +42,27 @@ FACE_SAME_ID = 0.363
 FACE_CLUSTER_LINK = 0.30      # looser link so drifted shots stay attached to their character
 
 WHISPER_MODEL = os.getenv("WHISPER_MODEL", "small")
+def _effective_cpus() -> int:
+    """CPUs this process may actually use. In a container os.cpu_count() reports the host's cores,
+    not the cgroup quota, and sizing thread pools from it oversubscribes the CPU badly."""
+    try:
+        quota, period = Path("/sys/fs/cgroup/cpu.max").read_text().split()[:2]
+        if quota != "max":
+            return max(1, int(int(quota) / int(period)))
+    except (OSError, ValueError):
+        pass
+    try:
+        return max(1, len(os.sched_getaffinity(0)))
+    except AttributeError:
+        return os.cpu_count() or 4
+
+
+CPUS = int(os.getenv("CPUS", "0")) or _effective_cpus()
 # Whisper runs in parallel with the face pass and ffmpeg; give it about half the cores so the
 # three do not oversubscribe the CPU (that alone made perception 4x slower in testing).
-WHISPER_THREADS = int(os.getenv("WHISPER_THREADS", "0")) or max(2, (os.cpu_count() or 4) // 2)
-CV_THREADS = int(os.getenv("CV_THREADS", "0")) or max(1, (os.cpu_count() or 4) // 4)
+WHISPER_THREADS = int(os.getenv("WHISPER_THREADS", "0")) or max(2, CPUS // 2)
+CV_THREADS = int(os.getenv("CV_THREADS", "0")) or max(1, CPUS // 4)
+FFMPEG_THREADS = max(1, CPUS // 4)
 
 MAX_UPLOAD_MB = int(os.getenv("MAX_UPLOAD_MB", "600"))
 MAX_DURATION_S = float(os.getenv("MAX_DURATION_S", "420"))

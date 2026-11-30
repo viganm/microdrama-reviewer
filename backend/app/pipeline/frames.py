@@ -31,8 +31,8 @@ class FrameStore:
     # ffmpeg's fps filter emits frame k at t = k / fps (k from 0); files are 1-indexed.
     def start(self) -> None:
         self._proc = subprocess.Popen(
-            ["ffmpeg", "-y", "-v", "error", "-i", str(self.src), "-vf", f"fps={STILL_FPS}",
-             "-q:v", "2", str(self.dir / "%05d.jpg")],
+            ["ffmpeg", "-y", "-v", "error", "-threads", "2", "-i", str(self.src), "-vf", f"fps={STILL_FPS}",
+             "-q:v", "2", "-threads", "2", str(self.dir / "%05d.jpg")],
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
     def wait(self) -> None:

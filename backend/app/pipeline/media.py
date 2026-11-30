@@ -10,6 +10,10 @@ from typing import Iterator
 import cv2
 import numpy as np
 
+from .. import config
+
+_T = ["-threads", str(config.FFMPEG_THREADS)]
+
 
 @dataclass
 class VideoInfo:
@@ -67,7 +71,7 @@ def make_proxy(src: Path, dst: Path, info: VideoInfo) -> None:
     vf = "scale='min(1080,iw)':-2" if info.width <= info.height else "scale=-2:'min(1080,ih)'"
     cmd = [
         "ffmpeg", "-y", "-v", "error", "-i", str(src), "-vf", vf,
-        "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p",
+        "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p", *_T,
         "-g", "15",  # dense keyframes -> frame-accurate seeking from the issue list
         "-movflags", "+faststart",
     ]
@@ -93,8 +97,8 @@ def frame_stream(src: Path, fps: float | None, width: int, info: VideoInfo,
     vf = f"scale={width}:{height}:flags=area"
     if fps:
         vf = f"fps={fps}," + vf
-    cmd = ["ffmpeg", "-v", "error", "-i", str(src), "-vf", vf, "-an", "-f", "rawvideo",
-           "-pix_fmt", pix, "-"]
+    cmd = ["ffmpeg", "-v", "error", *_T, "-i", str(src), "-vf", vf, "-an", "-f", "rawvideo",
+           "-pix_fmt", pix, *_T, "-"]
     proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=10**7)
     size = width * height * ch
     i = 0
