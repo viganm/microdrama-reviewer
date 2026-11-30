@@ -1,0 +1,63 @@
+{
+ "video": "ep3_pregnant_wife.inj.mp4",
+ "source": "ep3_pregnant_wife.mp4",
+ "donor": "ep1_dragon_daughter.mp4",
+ "notes": [
+  {
+   "t": 5.36,
+   "category": "visual",
+   "subtype": "frozen_frame",
+   "description": "The picture freezes for about a second mid-shot.",
+   "severity": "minor"
+  },
+  {
+   "t": 10.21,
+   "category": "continuity",
+   "subtype": "lighting_jump",
+   "description": "The lighting jumps to a cold night-time look for one shot inside the scene.",
+   "severity": "critical"
+  },
+  {
+   "t": 24.83,
+   "category": "audio",
+   "subtype": "dropout",
+   "description": "The dialogue cuts out for about a second mid-line.",
+   "severity": "critical"
+  },
+  {
+   "t": 33.93,
+   "category": "visual",
+   "subtype": "lipsync",
+   "description": "Dialogue is out of sync with the lips in this shot (audio late).",
+   "severity": "critical"
+  },
+  {
+   "t": 37.14,
+   "category": "character",
+   "subtype": "face_swap",
+   "description": "A different actor's face replaces the character in this close-up.",
+   "severity": "critical"
+  },
+  {
+   "t": 69.57,
+   "category": "audio",
+   "subtype": "volume_jump",
+   "description": "The audio level jumps up sharply for this shot.",
+   "severity": "minor"
+  },
+  {
+   "t": 76.61,
+   "category": "continuity",
+   "subtype": "mirrored_shot",
+   "description": "The shot is mirrored: positions and screen direction flip against the surrounding shots.",
+   "severity": "minor"
+  },
+  {
+   "t": 102.32,
+   "category": "visual",
+   "subtype": "flash_frame",
+   "description": "Two frames of an unrelated shot flash on screen mid-shot.",
+   "severity": "minor"
+  }
+ ]
+}

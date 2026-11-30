@@ -1,0 +1,14 @@
+anthropic==2.14.0
+fastapi==0.165.0
+uvicorn[standard]==0.55.0
+python-multipart==0.0.34
+python-dotenv==1.2.4
+pydantic==2.14.4
+numpy==2.5.5
+scipy==1.18.1
+opencv-python-headless==5.1.0.95
+mediapipe==1.2.3
+faster-whisper==1.2.1
+ctranslate2==4.9.1
+soundfile==0.14.0
+pillow==13.0.0

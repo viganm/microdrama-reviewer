@@ -1,0 +1,286 @@
+"""Review orchestrator.
+
+  perception (CPU, parallel)      shots + signals | faces + mouths | transcript + loudness | stills | proxy
+  inspection (Claude, parallel)   shot log, lip-sync -> characters, continuity x2, artifacts, text, audio, story
+  judgement (Claude)              group -> second look on evidence -> final edit
+"""
+from __future__ import annotations
+
+import json
+import time
+import traceback
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from typing import Callable
+
+import numpy as np
+
+from . import audio, faces, llm, media, signals
+from .frames import FrameStore, crop, save_jpeg
+from .inspectors import (artifacts, audio_judge, characters, continuity, lipsync, shot_log, story,
+                         text_audio_xcheck)
+from . import judge
+from .schema import CATEGORY_LABEL, Candidate, ReviewContext
+
+STAGES = [
+    ("ingest", "Reading the file"),
+    ("perceive", "Shots, faces, mouths, speech and loudness"),
+    ("shot_log", "Logging every shot like a script supervisor"),
+    ("inspect", "Specialist checks: characters, continuity, artifacts, lip-sync, audio, story"),
+    ("verify", "Second look at every suspected problem"),
+    ("edit", "Final edit"),
+]
+
+ProgressFn = Callable[[dict], None]
+
+
+def review(src: Path, job_dir: Path, on_progress: ProgressFn | None = None,
+           make_proxy: bool = True) -> dict:
+    t_start = time.time()
+    state = {"stage": "ingest", "stages": {k: {"label": l, "status": "pending", "detail": ""} for k, l in STAGES},
+             "log": []}
+    timings: dict[str, float] = {}
+
+    def emit():
+        if on_progress:
+            on_progress(json.loads(json.dumps(state)))
+
+    def stage(key: str, status: str, detail: str = ""):
+        state["stage"] = key
+        st = state["stages"][key]
+        if status == "running" and st["status"] != "running":
+            st["t0"] = time.time()
+        if status == "done" and "t0" in st:
+            timings[key] = round(time.time() - st.pop("t0"), 1)
+            st["seconds"] = timings[key]
+        st["status"] = status
+        if detail:
+            st["detail"] = detail
+        emit()
+
+    def note(stage_key: str, msg: str):
+        state["log"].append({"t": round(time.time() - t_start, 1), "stage": stage_key, "msg": msg})
+        state["stages"].get(stage_key, state["stages"]["inspect"])["detail"] = msg
+        emit()
+
+    # ---------------------------------------------------------------- ingest
+    stage("ingest", "running")
+    info = media.probe(src)
+    job_dir.mkdir(parents=True, exist_ok=True)
+    pool = ThreadPoolExecutor(max_workers=4)
+    proxy_f = pool.submit(media.make_proxy, src, job_dir / "proxy.mp4", info) if make_proxy else None
+    store = FrameStore(src, job_dir, info)
+    store.start()
+    wav = job_dir / "audio.wav"
+    has_audio = info.has_audio and media.extract_audio(src, wav)
+    stage("ingest", "done", f"{info.width}x{info.height}, {info.duration:.1f}s, {info.fps:.2f} fps")
+
+    # ------------------------------------------------------------- perceive
+    stage("perceive", "running")
+    audio_f = pool.submit(audio.analyze, wav if has_audio else None, info.duration)
+    sig = signals.analyze(src, info)
+    note("perceive", f"{len(sig.shots)} shots, {len(sig.events)} technical events")
+    face_rep = faces.analyze(src, info, sig.shots)
+    note("perceive", f"{len(face_rep.tracks)} face tracks, {len(face_rep.clusters)} identities")
+    aud = audio_f.result()
+    audio.add_events(aud, sig.shots)
+    store.wait()
+    stage("perceive", "done", f"{len(sig.shots)} shots · {len(face_rep.clusters)} identities · "
+                              f"{len(aud.lines)} dialogue lines")
+
+    ledger = llm.Ledger()
+    ctx = ReviewContext(job_dir=job_dir, src=src, info=info, signals=sig, faces=face_rep, audio=aud,
+                        frames=store, ledger=ledger, progress=lambda k, m: note(k if k in state["stages"] else "inspect", m))
+
+    cands: list[Candidate] = [_technical(ctx, e) for e in sig.events]
+    cands = [c for c in cands if c is not None]
+    final: list[Candidate] = []
+    errors: list[str] = []
+
+    if llm.available():
+        # -------------------------------------------------------- shot log
+        stage("shot_log", "running")
+        lip_f = pool.submit(_safe, lipsync.run, ctx, errors)
+        cands += _safe(shot_log.run, ctx, errors)
+        stage("shot_log", "done", f"{len(ctx.shot_log)} shots logged")
+
+        # --------------------------------------------------------- inspect
+        stage("inspect", "running")
+        with ThreadPoolExecutor(max_workers=6) as ex:
+            futs = [ex.submit(_safe, m.run, ctx, errors) for m in
+                    (characters, continuity, artifacts, text_audio_xcheck, audio_judge, story)]
+            for f in futs:
+                cands += f.result()
+        cands += lip_f.result()
+        stage("inspect", "done", f"{len(cands)} candidate problems")
+
+        # ---------------------------------------------------------- verify
+        stage("verify", "running")
+        confirmed = judge.verify(ctx, cands)
+        stage("verify", "done", f"{len(confirmed)} confirmed")
+
+        stage("edit", "running")
+        final = judge.edit(ctx, confirmed)
+        stage("edit", "done", f"{len(final)} notes")
+    else:
+        errors.append("ANTHROPIC_API_KEY is not set: only deterministic technical checks ran.")
+        final = [c for c in cands if c.confidence >= 0.7]
+        for k in ("shot_log", "inspect", "verify", "edit"):
+            stage(k, "done", "skipped (no API key)")
+
+    if proxy_f:
+        proxy_f.result()
+    pool.shutdown(wait=False)
+
+    issues = _issues(ctx, final)
+    result = {
+        "version": 1,
+        "video": info.to_dict(),
+        "issues": issues,
+        "summary": {
+            "total": len(issues),
+            "critical": sum(i["severity"] == "critical" for i in issues),
+            "by_category": {k: sum(i["category"] == k for i in issues) for k in CATEGORY_LABEL},
+            "story": ctx.characters.get("story"),
+        },
+        "analysis": _analysis(ctx),
+        "candidates": [c.to_dict() for c in cands],
+        "cost": ledger.to_dict(),
+        "timings": {**timings, "total": round(time.time() - t_start, 1)},
+        "errors": errors,
+    }
+    result = json.loads(json.dumps(result, default=_jsonable))
+    (job_dir / "result.json").write_text(json.dumps(result, indent=1))
+    return result
+
+
+def _jsonable(o):
+    if isinstance(o, np.generic):
+        return o.item()
+    if isinstance(o, np.ndarray):
+        return o.tolist()
+    if isinstance(o, (set, tuple)):
+        return list(o)
+    raise TypeError(type(o).__name__)
+
+
+def _safe(fn, ctx, errors) -> list[Candidate]:
+    try:
+        return fn(ctx)
+    except Exception as e:  # one inspector failing must not sink the review
+        traceback.print_exc()
+        errors.append(f"{fn.__module__.split('.')[-1]}: {type(e).__name__}: {e}")
+        return []
+
+
+def _technical(ctx: ReviewContext, e: dict) -> Candidate | None:
+    """Deterministic signal events become candidates; the verifier decides if they matter."""
+    kind = e["kind"]
+    t = e["t"]
+    if kind == "flash_frame":
+        return Candidate(source="signals", category="visual", subtype="flash_frame", t=t, end=e.get("end"),
+                         description=f"A {e['detail']} flashes on screen.", severity="minor", confidence=0.55,
+                         shots=[ctx.shot_at(t).index], evidence=_ev(ctx, t))
+    if kind == "intra_shot_jump" and e.get("score", 0) > 20:
+        return Candidate(source="signals", category="visual", subtype="rendering_glitch", t=t,
+                         description="The picture jumps abruptly mid-shot (possible generation glitch).",
+                         severity="minor", confidence=0.4, shots=[ctx.shot_at(t).index], evidence=_ev(ctx, t))
+    if kind == "freeze":
+        return Candidate(source="signals", category="visual", subtype="frozen_frame", t=t, end=e.get("end"),
+                         description=f"The {e['detail']}.", severity="minor", confidence=0.45,
+                         shots=[ctx.shot_at(t).index], evidence=_ev(ctx, t))
+    if kind == "black":
+        return Candidate(source="signals", category="visual", subtype="black_frames", t=t, end=e.get("end"),
+                         description=f"{e['detail'].capitalize()} in the middle of the episode.", severity="minor",
+                         confidence=0.4, shots=[ctx.shot_at(t).index], evidence=_ev(ctx, t))
+    return None
+
+
+def _ev(ctx: ReviewContext, t: float):
+    from .schema import Evidence
+    return [Evidence(max(0.0, t - 0.25)), Evidence(t + 0.02), Evidence(min(ctx.info.duration - 0.05, t + 0.3))]
+
+
+def _issues(ctx: ReviewContext, notes: list[Candidate]) -> list[dict]:
+    out = []
+    ev_dir = ctx.job_dir / "evidence"
+    for i, n in enumerate(sorted(notes, key=lambda n: n.t)):
+        iid = f"i{i + 1:02d}"
+        images = []
+        for k, ev in enumerate(n.evidence[:3]):
+            f = ctx.frames.get(ev.t)
+            if f is None:
+                continue
+            name = f"{iid}_{k}.jpg"
+            if ev.box is not None:
+                save_jpeg(crop(f, ev.box, pad=0.45, out=480), ev_dir / name, long_side=480)
+            else:
+                save_jpeg(f, ev_dir / name, long_side=640)
+            images.append({"src": f"evidence/{name}", "t": round(ev.t, 2), "label": ev.label,
+                           "zoom": ev.box is not None})
+        out.append({
+            "id": iid,
+            "t": round(n.t, 2),
+            "end": round(n.end, 2) if n.end is not None and n.end > n.t + 0.2 else None,
+            "timecode": _tc(n.t),
+            "category": n.category,
+            "category_label": CATEGORY_LABEL[n.category],
+            "subtype": n.subtype,
+            "description": n.description,
+            "severity": n.severity,
+            "confidence": round(n.confidence, 2),
+            "source": n.source,
+            "sources": n.data.get("merged_sources", [n.source]),
+            "reason": n.data.get("verified_reason"),
+            "shots": [s + 1 for s in n.shots],
+            "evidence": images,
+            "box": next(([round(v, 4) for v in e.box] for e in n.evidence if e.box), None),
+        })
+    return out
+
+
+def _tc(t: float) -> str:
+    return f"{int(t // 60):02d}:{t % 60:05.2f}"
+
+
+def _analysis(ctx: ReviewContext) -> dict:
+    """What the system perceived, for the 'how it saw it' panel in the UI."""
+    env = ctx.audio.env_db
+    step = max(1, len(env) // 600)
+    loud = [round(float(np.max(env[i:i + step])), 1) for i in range(0, len(env), step)]
+    shots = []
+    thumbs = ctx.job_dir / "thumbs"
+    for s in ctx.shots:
+        name = f"s{s.index + 1:03d}.jpg"
+        f = ctx.frames.get(ctx.safe_t(s.mid, s))
+        if f is not None and not (thumbs / name).exists():
+            save_jpeg(f, thumbs / name, long_side=200, quality=78)
+        log = ctx.shot_log.get(s.index, {})
+        shots.append({**s.to_dict(), "thumb": f"thumbs/{name}", "summary": log.get("summary"),
+                      "location": log.get("location"), "shot_type": log.get("shot_type")})
+    chars = []
+    for cid, ids in ctx.faces.clusters.items():
+        trs = [ctx.faces.tracks[i] for i in ids]
+        if not trs:
+            continue
+        best = max(trs, key=lambda t: t.size * len(t.obs))
+        ob = best.best()
+        f = ctx.frames.get(ob.t)
+        name = f"c{cid}.jpg"
+        if f is not None:
+            save_jpeg(crop(f, ob.box, pad=0.3, out=160), ctx.job_dir / "faces" / name, long_side=160)
+        chars.append({"id": f"C{cid}", "face": f"faces/{name}", "shots": sorted({t.shot + 1 for t in trs}),
+                      "screen_time": round(sum(t.end - t.start for t in trs), 1),
+                      "min_similarity": round(min(t.sim_to_cluster for t in trs), 2)})
+    chars.sort(key=lambda c: -c["screen_time"])
+    return {
+        "shots": shots,
+        "characters": chars[:12],
+        "character_names": ctx.characters.get("characters", []),
+        "transcript": [ln.to_dict() for ln in ctx.audio.lines],
+        "loudness": {"step_s": round(0.05 * step, 3), "values": loud},
+        "integrated_db": round(ctx.audio.integrated_db, 1),
+        "language": ctx.audio.language,
+        "events": [{k: (round(v, 2) if isinstance(v, float) else v) for k, v in e.items()}
+                   for e in ctx.signals.events + ctx.audio.events],
+    }

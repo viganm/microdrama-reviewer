@@ -1,0 +1,63 @@
+{
+ "video": "ep5_cambridge.inj.mp4",
+ "source": "ep5_cambridge.mp4",
+ "donor": "ep2_duke.mp4",
+ "notes": [
+  {
+   "t": 1.52,
+   "category": "character",
+   "subtype": "face_swap",
+   "description": "A different actor's face replaces the character in this close-up.",
+   "severity": "critical"
+  },
+  {
+   "t": 9.92,
+   "category": "continuity",
+   "subtype": "mirrored_shot",
+   "description": "The shot is mirrored: positions and screen direction flip against the surrounding shots.",
+   "severity": "minor"
+  },
+  {
+   "t": 18.32,
+   "category": "continuity",
+   "subtype": "lighting_jump",
+   "description": "The lighting jumps to a cold night-time look for one shot inside the scene.",
+   "severity": "critical"
+  },
+  {
+   "t": 30.38,
+   "category": "visual",
+   "subtype": "flash_frame",
+   "description": "Two frames of an unrelated shot flash on screen mid-shot.",
+   "severity": "minor"
+  },
+  {
+   "t": 39.15,
+   "category": "audio",
+   "subtype": "dropout",
+   "description": "The dialogue cuts out for about a second mid-line.",
+   "severity": "critical"
+  },
+  {
+   "t": 56.68,
+   "category": "audio",
+   "subtype": "volume_jump",
+   "description": "The audio level jumps up sharply for this shot.",
+   "severity": "minor"
+  },
+  {
+   "t": 69.11,
+   "category": "visual",
+   "subtype": "frozen_frame",
+   "description": "The picture freezes for about a second mid-shot.",
+   "severity": "minor"
+  },
+  {
+   "t": 80.8,
+   "category": "visual",
+   "subtype": "lipsync",
+   "description": "Dialogue is out of sync with the lips in this shot (audio late).",
+   "severity": "critical"
+  }
+ ]
+}
