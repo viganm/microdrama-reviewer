@@ -48,6 +48,10 @@ class FrameStore:
     def time_of(self, t: float) -> float:
         return int(round(max(0.0, t) * STILL_FPS)) / STILL_FPS
 
+    def exact(self, t: float) -> np.ndarray | None:
+        """The exact frame at t (for events shorter than the still spacing, e.g. flash frames)."""
+        return grab_frame(self.src, t)
+
     def get(self, t: float) -> np.ndarray | None:
         p = self.path_at(t)
         if not p.exists():

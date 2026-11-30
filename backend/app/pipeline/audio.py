@@ -143,7 +143,7 @@ def analyze(wav: Path | None, duration: float) -> AudioReport:
     rep.integrated_db = float(10 * np.log10(np.mean(10 ** (active / 10)))) if len(active) else -99.0
     y16 = y if sr == 16000 else _resample(y, sr, 16000)
     rep.lines, rep.language = transcribe(y16)
-    rep.lines = _gap_fill(rep, y16, rep.lines)
+    rep.lines = _gap_fill(rep, y16, rep.lines, rep.language)
     rep.y16 = y16
     for ln in rep.lines:
         for w in ln.words:
@@ -154,35 +154,57 @@ def analyze(wav: Path | None, duration: float) -> AudioReport:
     return rep
 
 
-def _gap_fill(rep: AudioReport, y16: np.ndarray, lines: list[Line]) -> list[Line]:
+def _gap_fill(rep: AudioReport, y16: np.ndarray, lines: list[Line], language: str | None = None) -> list[Line]:
     """Whisper's VAD drops quiet voices under music (a child's line, a whisper). Re-listen to
-    every stretch with sound but no words, without the VAD, and keep confident speech."""
+    every stretch that has sound but no words, without the VAD. All gaps are stitched into one
+    clip (separated by silence) and transcribed in a single pass, then mapped back in time."""
     words = sorted((w for ln in lines for w in ln.words), key=lambda w: w.start)
     gaps, prev = [], 0.0
     for w in words + [Word(rep.duration, rep.duration, "", 1.0)]:
-        if w.start - prev >= 1.0:
-            gaps.append((prev, w.start))
+        if w.start - prev >= 1.0 and rep.level(prev, w.start, 50) >= -42:
+            gaps.append((max(0.0, prev - 0.1), min(rep.duration, w.start + 0.1)))
         prev = max(prev, w.end)
-    model = _model()
-    added: list[Line] = []
+    if not gaps:
+        return lines
+    sil = np.zeros(int(16000 * 0.8), np.float32)
+    pieces, table, cur = [], [], 0.0
     for a, b in gaps:
-        if rep.level(a, b, 50) < -42:      # genuinely quiet: nothing to find
+        seg = y16[int(a * 16000):int(b * 16000)].astype(np.float32)
+        table.append((cur, cur + len(seg) / 16000, a))
+        pieces += [seg, sil]
+        cur += (len(seg) + len(sil)) / 16000
+    clip = np.concatenate(pieces)
+
+    def to_orig(c: float) -> float | None:
+        for c0, c1, a in table:
+            if c0 - 0.05 <= c <= c1 + 0.05:
+                return a + max(0.0, c - c0)
+        return None
+
+    segs, _ = _model().transcribe(clip, word_timestamps=True, vad_filter=False, beam_size=3,
+                                  condition_on_previous_text=False, language=language)
+    added: list[Line] = []
+    for s_ in segs:
+        if s_.no_speech_prob > 0.7 or s_.avg_logprob < -1.1 or s_.compression_ratio > 2.4:
             continue
-        a0, b0 = max(0.0, a - 0.15), min(rep.duration, b + 0.15)
-        seg = y16[int(a0 * 16000):int(b0 * 16000)]
-        if len(seg) < 16000 * 0.6:
+        ws = []
+        for w in s_.words or []:
+            t0, t1 = to_orig(w.start), to_orig(w.end)
+            if t0 is None or t1 is None or w.probability < 0.45:
+                continue
+            ws.append(Word(t0, max(t0 + 0.05, t1), w.word.strip(), w.probability))
+        if not ws or sum(c.isalpha() for c in "".join(w.text for w in ws)) < 2:
             continue
-        segs, _ = model.transcribe(seg.astype(np.float32), word_timestamps=True, vad_filter=False, beam_size=3,
-                                   condition_on_previous_text=False, language=None)
-        for s_ in segs:
-            if s_.no_speech_prob > 0.6 or s_.avg_logprob < -1.0 or s_.compression_ratio > 2.4:
+        # split back into lines wherever the words jump across stitched gaps
+        run = [ws[0]]
+        for w in ws[1:] + [None]:
+            if w is not None and w.start - run[-1].end < 0.8:
+                run.append(w)
                 continue
-            ws = [Word(a0 + w.start, a0 + w.end, w.word.strip(), w.probability) for w in (s_.words or [])
-                  if w.probability > 0.3 and a - 0.1 <= a0 + w.start <= b + 0.1]
-            if not ws or not any(c.isalpha() for c in "".join(w.text for w in ws)):
-                continue
-            added.append(Line(start=ws[0].start, end=ws[-1].end, text=" ".join(w.text for w in ws), words=ws,
+            added.append(Line(start=run[0].start, end=run[-1].end, text=" ".join(x.text for x in run), words=run,
                               no_speech_prob=s_.no_speech_prob))
+            if w is not None:
+                run = [w]
     return sorted(lines + added, key=lambda l: l.start)
 
 
@@ -195,7 +217,7 @@ def heard_text(rep: AudioReport, t0: float, t1: float) -> str:
     if len(seg) < 8000:
         return ""
     segs, _ = _model().transcribe(seg.astype(np.float32), vad_filter=False, beam_size=3,
-                                  condition_on_previous_text=False)
+                                  condition_on_previous_text=False, language=rep.language or None)
     return " ".join(s.text.strip() for s in segs if s.no_speech_prob < 0.7 and s.avg_logprob > -1.2)
 
 

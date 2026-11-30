@@ -92,7 +92,7 @@ def review(src: Path, job_dir: Path, on_progress: ProgressFn | None = None,
     ctx = ReviewContext(job_dir=job_dir, src=src, info=info, signals=sig, faces=face_rep, audio=aud,
                         frames=store, ledger=ledger, progress=lambda k, m: note(k if k in state["stages"] else "inspect", m))
 
-    cands: list[Candidate] = [_technical(ctx, e) for e in sig.events]
+    cands: list[Candidate] = [_technical(ctx, e) for e in sig.events + aud.events]
     cands = [c for c in cands if c is not None]
     final: list[Candidate] = []
     errors: list[str] = []
@@ -178,13 +178,17 @@ def _technical(ctx: ReviewContext, e: dict) -> Candidate | None:
     kind = e["kind"]
     t = e["t"]
     if kind == "flash_frame":
+        aba = e.get("aba", False)
+        desc = (f"A {e['frames']}-frame flash of an unrelated image cuts into the shot." if aba
+                else f"A {e['detail']} flashes on screen.")
         return Candidate(source="signals", category="visual", subtype="flash_frame", t=t, end=e.get("end"),
-                         description=f"A {e['detail']} flashes on screen.", severity="minor", confidence=0.55,
-                         shots=[ctx.shot_at(t).index], evidence=_ev(ctx, t))
+                         description=desc, severity="minor", confidence=0.8 if aba else 0.55,
+                         shots=[ctx.shot_at(t).index], evidence=_ev(ctx, t, exact=True))
     if kind == "intra_shot_jump" and e.get("score", 0) > 20:
         return Candidate(source="signals", category="visual", subtype="rendering_glitch", t=t,
                          description="The picture jumps abruptly mid-shot (possible generation glitch).",
-                         severity="minor", confidence=0.4, shots=[ctx.shot_at(t).index], evidence=_ev(ctx, t))
+                         severity="minor", confidence=0.45, shots=[ctx.shot_at(t).index],
+                         evidence=_ev(ctx, t, exact=True))
     if kind == "freeze":
         return Candidate(source="signals", category="visual", subtype="frozen_frame", t=t, end=e.get("end"),
                          description=f"The {e['detail']}.", severity="minor", confidence=0.45,
@@ -193,12 +197,24 @@ def _technical(ctx: ReviewContext, e: dict) -> Candidate | None:
         return Candidate(source="signals", category="visual", subtype="black_frames", t=t, end=e.get("end"),
                          description=f"{e['detail'].capitalize()} in the middle of the episode.", severity="minor",
                          confidence=0.4, shots=[ctx.shot_at(t).index], evidence=_ev(ctx, t))
+    if kind == "audio_dropout":
+        words = ctx.audio.words()
+        before = any(e["t"] - 1.2 <= w.end <= e["t"] + 0.1 for w in words)
+        after = any(e["end"] - 0.1 <= w.start <= e["end"] + 1.2 for w in words)
+        if before and after:  # silence punched into the middle of dialogue
+            return Candidate(source="signals", category="audio", subtype="dropout", t=t, end=e.get("end"),
+                             description=f"The dialogue cuts out for {e['end'] - t:.1f}s in the middle of the line.",
+                             severity="critical", confidence=0.85, shots=[ctx.shot_at(t).index],
+                             evidence=_ev(ctx, t), needs_visual_check=False)
     return None
 
 
-def _ev(ctx: ReviewContext, t: float):
+def _ev(ctx: ReviewContext, t: float, exact: bool = False):
     from .schema import Evidence
-    return [Evidence(max(0.0, t - 0.25)), Evidence(t + 0.02), Evidence(min(ctx.info.duration - 0.05, t + 0.3))]
+    k = "exact" if exact else "frame"
+    dt = 1.5 / ctx.info.fps if exact else 0.25
+    return [Evidence(max(0.0, t - dt), k, label="just before"), Evidence(t + 0.5 / ctx.info.fps, k, label="event"),
+            Evidence(min(ctx.info.duration - 0.05, t + (4.0 / ctx.info.fps if exact else 0.3)), k, label="just after")]
 
 
 def _issues(ctx: ReviewContext, notes: list[Candidate]) -> list[dict]:
@@ -208,7 +224,7 @@ def _issues(ctx: ReviewContext, notes: list[Candidate]) -> list[dict]:
         iid = f"i{i + 1:02d}"
         images = []
         for k, ev in enumerate(n.evidence[:3]):
-            f = ctx.frames.get(ev.t)
+            f = ctx.frames.exact(ev.t) if ev.kind == "exact" else ctx.frames.get(ev.t)
             if f is None:
                 continue
             name = f"{iid}_{k}.jpg"

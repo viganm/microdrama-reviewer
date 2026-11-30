@@ -57,7 +57,9 @@ EDIT_SYSTEM = STRATEGIST + """
 Your task now is the final edit of a review before it goes to the editor. You get every verified note. Merge \
 notes that describe the same underlying problem (even if filed under different categories), drop notes that are \
 redundant or not worth an editor's time, and fix severities so they are consistent across the review. Keep every \
-distinct, actionable problem; do not drop real issues just to shorten the list."""
+distinct, actionable problem; do not drop real issues just to shorten the list. Be skeptical of notes that rest \
+on a single inference you cannot see (e.g. "lips don't move" when the line could be voice-over, "subtitle \
+missing" for a short interjection); drop them unless they are clearly a problem."""
 
 
 def _group(cands: list[Candidate]) -> list[list[Candidate]]:
@@ -103,6 +105,11 @@ def _evidence_images(ctx: ReviewContext, g: list[Candidate]) -> list[dict]:
         if key in seen:
             continue
         seen.add(key)
+        if ev.kind == "exact":
+            f = ctx.frames.exact(ev.t)
+            if f is not None:
+                out += llm.labelled(f"exact frame at {ev.t:.3f}s ({ev.label})", resize_long(f, 900), 900)
+            continue
         f = ctx.frames.get(ev.t)
         if f is None:
             continue
@@ -143,7 +150,11 @@ def verify(ctx: ReviewContext, cands: list[Candidate]) -> list[Candidate]:
         claims = "\n".join(f"- [{CATEGORY_LABEL[c.category]} / {c.subtype}] at {c.t:.1f}s: {c.description}"
                            for c in g)
         content = [llm.text_block(f"First-pass note(s):\n{claims}\n\nEvidence:")] + _evidence_images(ctx, g)
-        v = llm.call_structured(stage="verify", model=config.MODEL_JUDGE, system=VERIFY_SYSTEM, content=content,
+        # Cross-shot judgements (who is who, same scene or not) go to the strongest model;
+        # single-frame artifact checks on zoomed evidence are reliable on the mid tier.
+        model = config.MODEL_SCAN if best.category == "visual" and best.subtype not in (
+            "garbled_text", "subtitle_typo", "text_garbled") else config.MODEL_JUDGE
+        v = llm.call_structured(stage="verify", model=model, system=VERIFY_SYSTEM, content=content,
                                 schema=Verdict, ledger=ctx.ledger, effort="medium", max_tokens=6000)
         return best, g, v
 
@@ -177,6 +188,7 @@ def _pin_time(ctx: ReviewContext, c: Candidate, label: str) -> None:
 
 
 def edit(ctx: ReviewContext, notes: list[Candidate]) -> list[Candidate]:
+    notes = [n for n in notes if n.confidence >= 0.45 or n.severity == "critical"]
     if len(notes) <= 1:
         return notes
     for i, n in enumerate(sorted(notes, key=lambda n: n.t)):

@@ -113,7 +113,7 @@ def measure(ctx: ReviewContext) -> list[dict]:
     return out
 
 
-def _xcorr(m: np.ndarray, env: np.ndarray, max_lag: int = 3) -> tuple[float, float]:
+def _xcorr(m: np.ndarray, env: np.ndarray, max_lag: int = 6) -> tuple[float, float]:
     if len(m) < 8 or np.std(m) < 1e-4 or np.std(env) < 1e-3:
         return 0.0, 0.0
     a = (m - m.mean()) / (m.std() + 1e-9)
@@ -130,6 +130,30 @@ def _xcorr(m: np.ndarray, env: np.ndarray, max_lag: int = 3) -> tuple[float, flo
         if c > best[1]:
             best = (lag, c)
     return best[0] / FPS, best[1]
+
+
+def _offsets(ctx: ReviewContext, meas: list[dict], tracks: dict) -> list[Candidate]:
+    """Audio/mouth lag that departs from the episode's own typical lag. A VLM cannot see a
+    0.3 s offset in stills, but cross-correlation of lip opening and speech energy can."""
+    lines = [m for m in meas if m["kind"] == "line" and m["t1"] - m["t0"] >= 1.2 and m["frontal"] > 0.4]
+    strong = [m for m in lines if m["corr"] >= 0.3]
+    if len(strong) < 3:
+        return []
+    base = float(np.median([m["lag"] for m in strong]))
+    out = []
+    for m in strong:
+        d = m["lag"] - base
+        if abs(d) >= 0.25 and m["corr"] >= 0.35:
+            tr = tracks[m["track"]]
+            ob = min(tr.obs, key=lambda o: abs(o.t - (m["t0"] + 0.3)))
+            side = "the voice trails the lips" if d < 0 else "the lips trail the voice"
+            out.append(Candidate(
+                source="lipsync", category="visual", subtype="lip_sync_offset", t=m["t0"], end=m["t1"],
+                description=f"Dialogue is out of sync with the mouth here: {side} by about {abs(d):.1f}s.",
+                severity="critical" if abs(d) >= 0.35 else "minor", confidence=min(0.85, 0.45 + m["corr"] * 0.6),
+                shots=[tr.shot], evidence=[Evidence(ob.t, "crop", ob.box, "mouth"), Evidence(ob.t)],
+                needs_visual_check=False, data={"lag": m["lag"], "episode_lag": base, "corr": m["corr"]}))
+    return out
 
 
 def _word_at(ctx: ReviewContext, t: float) -> str:
@@ -182,7 +206,7 @@ def run(ctx: ReviewContext) -> list[Candidate]:
         return m, llm.call_structured(stage="lipsync", model=config.MODEL_SCAN, system=SYSTEM, content=content,
                                       schema=LipVerdict, ledger=ctx.ledger, effort="medium", max_tokens=4000)
 
-    cands = []
+    cands = _offsets(ctx, meas, tracks)
     bad = {"out_of_sync": "lip_sync_offset", "lips_not_moving": "lips_not_moving",
            "mouthing_without_voice": "missing_voice", "wrong_person_moving": "wrong_speaker"}
     for m, v in llm.pmap(one, jobs):
@@ -195,9 +219,13 @@ def run(ctx: ReviewContext) -> list[Candidate]:
         tr = tracks[m["track"]]
         ob = min(tr.obs, key=lambda o: abs(o.t - (m["t0"] + 0.3)))
         cat = "audio" if v.verdict == "mouthing_without_voice" else "visual"
+        conf = v.confidence
+        if v.verdict == "lips_not_moving":
+            # Voice-over and inner monologue look exactly like this; only a strong case survives.
+            conf *= 0.6 if m.get("open_range", 0) < 0.02 else 0.45
         cands.append(Candidate(
             source="lipsync", category=cat, subtype=bad[v.verdict], t=m["t0"], end=m["t1"],
-            description=v.description, severity=v.severity, confidence=v.confidence, shots=[tr.shot],
+            description=v.description, severity=v.severity, confidence=conf, shots=[tr.shot],
             evidence=[Evidence(ob.t, "crop", ob.box, "mouth"), Evidence(ob.t)],
             data={k: (round(val, 3) if isinstance(val, float) else val) for k, val in m.items() if k != "_score"}))
     ctx.progress("lipsync", f"Checked lip-sync on {len(jobs)} dialogue moments")

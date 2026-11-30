@@ -84,13 +84,53 @@ def main():
 
     (v_jump, dropout_s, lip_s), (swap_s, flash_s, mirror_s, freeze_s) = pick_shots(sig.shots, lines, rng)
 
-    # Donor close-up for the face swap: the biggest face track in the donor episode.
+    # Face swap target: a clear, frontal close-up of the episode's main character.
+    sfaces = faces.analyze(src, info, sig.shots)
+    main_c = max(sfaces.clusters, key=lambda c: sum(len(sfaces.tracks[i].obs) for i in sfaces.clusters[c]))
+    taken = {x.index for x in (v_jump, dropout_s, lip_s, flash_s, mirror_s, freeze_s)}
+    cands = [t for t in sfaces.tracks if t.cluster == main_c and t.size > 0.18 and t.end - t.start >= 1.0
+             and t.shot not in taken and 0 < t.shot < len(sig.shots) - 1
+             and all(abs(sig.shots[t.shot].mid - sig.shots[k].mid) >= 5 for k in taken)]
+    if cands:
+        swap_s = sig.shots[max(cands, key=lambda t: t.size * (0.5 + np.mean([o.frontal for o in t.obs]))).shot]
+    # Donor face: the biggest frontal face in the donor episode (a different actor).
     dinfo = media.probe(donor)
     dsig = signals.analyze(donor, dinfo)
     dfaces = faces.analyze(donor, dinfo, dsig.shots)
-    best = max(dfaces.tracks, key=lambda t: t.size * min(2.0, t.end - t.start))
-    dshot = dsig.shots[best.shot]
+    best = max(dfaces.tracks, key=lambda t: t.size * (0.5 + np.mean([o.frontal for o in t.obs])))
     flash_src = dsig.shots[len(dsig.shots) // 2]
+    import cv2
+    det = cv2.FaceDetectorYN.create(str(ROOT / "backend/models/face_detection_yunet_2023mar.onnx"), "", (W, H), 0.6)
+    dframe = media.grab_frame(donor, best.best().t)
+    dframe = cv2.resize(dframe, (W, H))
+    _, df = det.detect(cv2.cvtColor(dframe, cv2.COLOR_RGB2BGR))
+    drow = max(df, key=lambda r: r[2] * r[3])
+    dpts = drow[4:14].reshape(5, 2).astype(np.float32)
+    dmask = np.zeros((H, W), np.uint8)
+    cx, cy = drow[0] + drow[2] / 2, drow[1] + drow[3] * 0.55
+    cv2.ellipse(dmask, (int(cx), int(cy)), (int(drow[2] * 0.40), int(drow[3] * 0.48)), 0, 0, 360, 255, -1)
+    swap_state = {"M": None}
+
+    def face_swap(frame):
+        _, ff = det.detect(cv2.cvtColor(frame, cv2.COLOR_RGB2BGR))
+        if ff is not None and len(ff):
+            row = max(ff, key=lambda r: r[2] * r[3])
+            M, _ = cv2.estimateAffinePartial2D(dpts, row[4:14].reshape(5, 2).astype(np.float32))
+            if M is not None:
+                swap_state["M"] = M
+        M = swap_state["M"]
+        if M is None:
+            return frame
+        warped = cv2.warpAffine(dframe, M, (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
+        mask = cv2.warpAffine(dmask, M, (W, H))
+        ys, xs = np.nonzero(mask)
+        if len(xs) < 50:
+            return frame
+        center = (int((xs.min() + xs.max()) / 2), int((ys.min() + ys.max()) / 2))
+        try:
+            return cv2.seamlessClone(warped, frame, mask, center, cv2.NORMAL_CLONE)
+        except cv2.error:
+            return frame
 
     # Grade: pick a shot adjacent to the mirror shot's scene (any other usable shot).
     grade_s = next(s for s in sig.shots[2:-2] if s.duration >= 1.6 and all(
@@ -103,7 +143,8 @@ def main():
         gt.append({"t": round(t, 2), "category": cat, "subtype": sub, "description": desc, "severity": sev})
 
     note(swap_s.start, "character", "face_swap",
-         "A different actor's face replaces the character in this close-up.", "critical")
+         "The main character's face changes to a different person's face in this shot (same costume and hair).",
+         "critical")
     flash_t = flash_s.start + flash_s.duration / 2
     note(flash_t, "visual", "flash_frame", "Two frames of an unrelated shot flash on screen mid-shot.", "minor")
     note(mirror_s.start, "continuity", "mirrored_shot",
@@ -153,7 +194,6 @@ def main():
         while True:  # hold the last frame if the donor shot is shorter
             yield last
 
-    swap_frames = donor_stream(dshot.start + 0.05, swap_s.duration + 0.5)
     flash_frames = donor_stream(flash_src.start + 0.2, 0.5)
     out_mp4 = out_dir / f"{src.stem}.inj.mp4"
     enc = subprocess.Popen(
@@ -166,7 +206,7 @@ def main():
         f = f.copy() if f.shape[:2] == (H, W) else np.ascontiguousarray(
             __import__("cv2").resize(f, (W, H)))
         if i in swap_rng:
-            f = next(swap_frames).copy()
+            f = face_swap(np.ascontiguousarray(f))
         if i in flash_rng:
             f = next(flash_frames).copy()
         if i in mirror_rng:

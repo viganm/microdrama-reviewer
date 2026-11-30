@@ -19,3 +19,4 @@ eval/inj_*.log
 .impeccable/live/
 .impeccable/
 .claude/
+eval/bench3/*.mp4

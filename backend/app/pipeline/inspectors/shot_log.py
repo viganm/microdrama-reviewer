@@ -104,7 +104,7 @@ def run(ctx: ReviewContext) -> list[Candidate]:
         content = [llm.text_block(
             f"Shot {shot.index + 1} of {len(ctx.shots)}, {shot.start:.2f}s to {shot.end:.2f}s "
             f"({shot.duration:.1f}s). Dialogue heard: {dialogue}")] + imgs
-        out = llm.call_structured(stage="shot_log", model=config.MODEL_SCAN, system=SYSTEM, content=content,
+        out = llm.call_structured(stage="shot_log", model=config.MODEL_FAST, system=SYSTEM, content=content,
                                   schema=ShotLog, ledger=ctx.ledger, effort="low", max_tokens=8000)
         return shot, out
 

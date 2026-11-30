@@ -22,9 +22,9 @@ import baseline  # noqa: E402
 from score import score  # noqa: E402
 
 
-def sets() -> list[tuple[str, Path, Path]]:
+def sets(bench: str = "bench") -> list[tuple[str, Path, Path]]:
     out = []
-    for gt in sorted((ROOT / "eval" / "bench").glob("*.inj.json")):
+    for gt in sorted((ROOT / "eval" / bench).glob("*.inj.json")):
         meta = json.loads(gt.read_text())
         out.append((gt.stem, gt.parent / meta["video"], gt))
     for gt in sorted((ROOT / "eval" / "ground_truth").glob("*.json")):
@@ -40,10 +40,11 @@ def main():
     ap.add_argument("--tag", default="dev")
     ap.add_argument("--tol", type=float, default=3.0)
     ap.add_argument("--rescore", action="store_true", help="only re-score existing results")
+    ap.add_argument("--bench", default="bench", help="folder under eval/ with *.inj.json")
     a = ap.parse_args()
     runs = ROOT / "eval" / "runs" / a.tag
     summary = {}
-    for name, video, gt in sets():
+    for name, video, gt in sets(a.bench):
         if a.names and name not in a.names:
             continue
         print(f"\n=== {name}", flush=True)

@@ -60,7 +60,7 @@ def _hist(frame_hsv: np.ndarray) -> np.ndarray:
 
 
 def analyze(src: Path, info: VideoInfo) -> SignalReport:
-    content, ldiff, luma = [], [], []
+    content, ldiff, luma, hists = [], [], [], []
     prev_h = prev_y = None
     for _, rgb in frame_stream(src, None, config.SIGNAL_WIDTH, info):
         hsv = cv2.cvtColor(rgb, cv2.COLOR_RGB2HSV)
@@ -75,14 +75,37 @@ def analyze(src: Path, info: VideoInfo) -> SignalReport:
             content.append(0.6 * hd + 0.4 * min(1.0, ld * 4))
             ldiff.append(ld * 255.0)
         luma.append(float(y.mean()))
+        hists.append(h)
         prev_h, prev_y = h, y
 
     rep = SignalReport(fps=info.fps, n_frames=len(content), content=np.array(content),
                        luma_diff=np.array(ldiff), luma=np.array(luma))
     rep.cuts = _detect_cuts(rep.content, info.fps)
+    rep.cuts, flashes = _absorb_flashes(rep.cuts, hists, info.fps)
     rep.shots = _shots_from_cuts(rep.cuts, rep.n_frames, info.fps)
-    rep.events = _events(rep, info)
+    rep.events = flashes + _events(rep, info)
     return rep
+
+
+def _absorb_flashes(cuts: list[int], hists: list[np.ndarray], fps: float) -> tuple[list[int], list[dict]]:
+    """A-B-A: a segment of a few frames whose neighbours on both sides are the same shot is an
+    inserted flash, not two edits. Remove both 'cuts' and report the flash with high confidence."""
+    out, flashes, i = [], [], 0
+    max_len = max(2, int(round(fps * 0.25)))
+    while i < len(cuts):
+        a = cuts[i]
+        b = cuts[i + 1] if i + 1 < len(cuts) else None
+        if b is not None and b - a <= max_len and a >= 1 and b < len(hists):
+            before, after = hists[a - 1], hists[b]
+            same = cv2.compareHist(before, after, cv2.HISTCMP_BHATTACHARYYA) < 0.25
+            if same:
+                flashes.append({"kind": "flash_frame", "t": a / fps, "end": b / fps, "frames": b - a,
+                                "aba": True, "detail": f"{b - a}-frame flash of a different image inside a continuous shot"})
+                i += 2
+                continue
+        out.append(a)
+        i += 1
+    return out, flashes
 
 
 def _detect_cuts(score: np.ndarray, fps: float) -> list[int]:
