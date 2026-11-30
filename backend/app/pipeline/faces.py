@@ -30,6 +30,7 @@ _local = threading.local()
 
 def _models():
     if not hasattr(_local, "det"):
+        cv2.setNumThreads(config.CV_THREADS)
         _local.det = cv2.FaceDetectorYN.create(
             str(config.MODELS_DIR / "face_detection_yunet_2023mar.onnx"), "", (320, 320), 0.7, 0.3, 50)
         _local.rec = cv2.FaceRecognizerSF.create(

@@ -36,8 +36,8 @@ quieter than the rest, clipping), the transcript with each line's level, and the
 each shot. Decide which events a strategist would note. A level change that coincides with a scene change, a \
 deliberate music hit or a dramatic silence is fine; a dialogue line 8+ dB off the rest of the conversation, \
 background ambience that jumps on a cut inside one scene, audio that cuts mid-word, or a drop-out in the middle \
-of a scene are notes. Treat -14 to -16 LUFS integrated as the delivery target for phones. Merge events that are \
-the same problem; one note per real problem."""
+of a scene are notes. Do not write notes about the episode's overall loudness (delivery normalises it); judge \
+changes within the episode. Merge events that are the same problem; one note per real problem."""
 
 
 def run(ctx: ReviewContext) -> list[Candidate]:

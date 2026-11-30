@@ -1,0 +1,63 @@
+{
+ "video": "ep5_cambridge.inj.mp4",
+ "source": "ep5_cambridge.mp4",
+ "donor": "ep3_pregnant_wife.mp4",
+ "notes": [
+  {
+   "t": 5.82,
+   "category": "audio",
+   "subtype": "dropout",
+   "description": "The dialogue cuts out for about a second mid-line.",
+   "severity": "critical"
+  },
+  {
+   "t": 18.32,
+   "category": "visual",
+   "subtype": "lipsync",
+   "description": "Dialogue is out of sync with the lips in this shot (audio late).",
+   "severity": "critical"
+  },
+  {
+   "t": 27.2,
+   "category": "visual",
+   "subtype": "flash_frame",
+   "description": "Two frames of an unrelated shot flash on screen mid-shot.",
+   "severity": "minor"
+  },
+  {
+   "t": 38.88,
+   "category": "character",
+   "subtype": "face_swap",
+   "description": "The main character's face changes to a different person's face in this shot (same costume and hair).",
+   "severity": "critical"
+  },
+  {
+   "t": 49.14,
+   "category": "visual",
+   "subtype": "frozen_frame",
+   "description": "The picture freezes for about a second mid-shot.",
+   "severity": "minor"
+  },
+  {
+   "t": 56.68,
+   "category": "continuity",
+   "subtype": "mirrored_shot",
+   "description": "The shot is mirrored: positions and screen direction flip against the surrounding shots.",
+   "severity": "minor"
+  },
+  {
+   "t": 64.88,
+   "category": "continuity",
+   "subtype": "lighting_jump",
+   "description": "The lighting jumps to a cold night-time look for one shot inside the scene.",
+   "severity": "critical"
+  },
+  {
+   "t": 78.8,
+   "category": "audio",
+   "subtype": "volume_jump",
+   "description": "The audio level jumps up sharply for this shot.",
+   "severity": "minor"
+  }
+ ]
+}

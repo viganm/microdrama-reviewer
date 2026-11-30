@@ -1,7 +1,7 @@
 import { ChevronLeft, ChevronRight, Pause, Play, SkipBack, SkipForward, Volume2, VolumeX } from "lucide-react";
 import type { RefObject } from "react";
 import type { Issue } from "../api";
-import { tcFrames } from "../time";
+import { tc } from "../time";
 
 interface Props {
   src: string;
@@ -53,7 +53,7 @@ export default function Player(p: Props) {
             <span className="reg tr" />
             <span className="reg bl" />
             <span className="reg br" />
-            <span className="tag">{p.selected?.timecode}</span>
+            <span className="tag">{tc(p.selected?.t ?? 0)}</span>
           </div>
         )}
       </div>
@@ -67,8 +67,13 @@ export default function Player(p: Props) {
         <button className="btn icon ghost" onClick={p.onNext} aria-label="Next note" title="Next note (↓)">
           <SkipForward aria-hidden="true" />
         </button>
-        <span className="readout tnum" aria-label="Current timecode">{tcFrames(p.t, p.fps)}</span>
-        <span className="total tnum">/ {tcFrames(p.dur, p.fps)}</span>
+        <span className="readout tnum" aria-label="Current timecode">
+          {tc(p.t)}
+        </span>
+        <span className="total tnum">
+          / {tc(p.dur)}
+          <span className="ff">F{String(Math.floor((p.t % 1) * p.fps)).padStart(2, "0")}</span>
+        </span>
         <span className="spacer" />
         <button className="btn icon ghost" onClick={() => p.onStep(-1)} aria-label="Back one frame" title="Back one frame (←)">
           <ChevronLeft aria-hidden="true" />

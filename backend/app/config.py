@@ -42,7 +42,10 @@ FACE_SAME_ID = 0.363
 FACE_CLUSTER_LINK = 0.30      # looser link so drifted shots stay attached to their character
 
 WHISPER_MODEL = os.getenv("WHISPER_MODEL", "small")
-WHISPER_THREADS = int(os.getenv("WHISPER_THREADS", "0")) or max(1, (os.cpu_count() or 4))
+# Whisper runs in parallel with the face pass and ffmpeg; give it about half the cores so the
+# three do not oversubscribe the CPU (that alone made perception 4x slower in testing).
+WHISPER_THREADS = int(os.getenv("WHISPER_THREADS", "0")) or max(2, (os.cpu_count() or 4) // 2)
+CV_THREADS = int(os.getenv("CV_THREADS", "0")) or max(1, (os.cpu_count() or 4) // 4)
 
 MAX_UPLOAD_MB = int(os.getenv("MAX_UPLOAD_MB", "600"))
 MAX_DURATION_S = float(os.getenv("MAX_DURATION_S", "420"))

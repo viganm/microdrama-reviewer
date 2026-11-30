@@ -95,8 +95,8 @@ export default function Rail({ dur, t, shots, issues, visible, selectedId, horiz
                     e.stopPropagation();
                     onSelect(i);
                   }}
-                  aria-label={`${i.timecode} ${i.category_label}: ${i.description}`}
-                  title={`${i.timecode} · ${i.description}`}
+                  aria-label={`${tc(i.t)} ${i.category_label}: ${i.description}`}
+                  title={`${tc(i.t)} · ${i.description}`}
                 />
               ))}
           </div>

@@ -67,6 +67,8 @@ def _group(cands: list[Candidate]) -> list[list[Candidate]]:
     for c in sorted(cands, key=lambda c: c.t):
         for g in groups:
             h = g[0]
+            if h.needs_visual_check != c.needs_visual_check or (h.source == "lipsync") != (c.source == "lipsync"):
+                continue
             same_family = FAMILY[h.category] == FAMILY[c.category]
             same_shot = bool(set(h.shots) & set(c.shots)) or abs(h.t - c.t) < 0.6
             if same_family and same_shot and abs(h.t - c.t) < 2.5 and (

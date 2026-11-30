@@ -182,17 +182,20 @@ def _technical(ctx: ReviewContext, e: dict) -> Candidate | None:
         desc = (f"A {e['frames']}-frame flash of an unrelated image cuts into the shot." if aba
                 else f"A {e['detail']} flashes on screen.")
         return Candidate(source="signals", category="visual", subtype="flash_frame", t=t, end=e.get("end"),
-                         description=desc, severity="minor", confidence=0.8 if aba else 0.55,
-                         shots=[ctx.shot_at(t).index], evidence=_ev(ctx, t, exact=True))
+                         description=desc, severity="minor", confidence=0.85 if aba else 0.55,
+                         shots=[ctx.shot_at(t).index], evidence=_ev(ctx, t, exact=True), needs_visual_check=not aba)
     if kind == "intra_shot_jump" and e.get("score", 0) > 20:
         return Candidate(source="signals", category="visual", subtype="rendering_glitch", t=t,
                          description="The picture jumps abruptly mid-shot (possible generation glitch).",
                          severity="minor", confidence=0.45, shots=[ctx.shot_at(t).index],
                          evidence=_ev(ctx, t, exact=True))
     if kind == "freeze":
+        # A pixel-exact hold inside a moving shot is measured, not inferred: no visual check needed.
+        sure = e.get("inside_motion", False)
         return Candidate(source="signals", category="visual", subtype="frozen_frame", t=t, end=e.get("end"),
-                         description=f"The {e['detail']}.", severity="minor", confidence=0.45,
-                         shots=[ctx.shot_at(t).index], evidence=_ev(ctx, t))
+                         description=f"The picture freezes for {e['end'] - t:.1f}s mid-shot while the sound carries on."
+                         if sure else f"The {e['detail']}.", severity="minor", confidence=0.8 if sure else 0.4,
+                         shots=[ctx.shot_at(t).index], evidence=_ev(ctx, t), needs_visual_check=not sure)
     if kind == "black":
         return Candidate(source="signals", category="visual", subtype="black_frames", t=t, end=e.get("end"),
                          description=f"{e['detail'].capitalize()} in the middle of the episode.", severity="minor",

@@ -161,7 +161,7 @@ def _gap_fill(rep: AudioReport, y16: np.ndarray, lines: list[Line], language: st
     words = sorted((w for ln in lines for w in ln.words), key=lambda w: w.start)
     gaps, prev = [], 0.0
     for w in words + [Word(rep.duration, rep.duration, "", 1.0)]:
-        if w.start - prev >= 1.0 and rep.level(prev, w.start, 50) >= -42:
+        if w.start - prev >= 1.0 and rep.level(prev, w.start, 90) >= -32:
             gaps.append((max(0.0, prev - 0.1), min(rep.duration, w.start + 0.1)))
         prev = max(prev, w.end)
     if not gaps:
@@ -181,7 +181,7 @@ def _gap_fill(rep: AudioReport, y16: np.ndarray, lines: list[Line], language: st
                 return a + max(0.0, c - c0)
         return None
 
-    segs, _ = _model().transcribe(clip, word_timestamps=True, vad_filter=False, beam_size=3,
+    segs, _ = _model().transcribe(clip, word_timestamps=True, vad_filter=False, beam_size=1,
                                   condition_on_previous_text=False, language=language)
     added: list[Line] = []
     for s_ in segs:

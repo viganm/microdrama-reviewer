@@ -82,9 +82,45 @@ def analyze(src: Path, info: VideoInfo) -> SignalReport:
                        luma_diff=np.array(ldiff), luma=np.array(luma))
     rep.cuts = _detect_cuts(rep.content, info.fps)
     rep.cuts, flashes = _absorb_flashes(rep.cuts, hists, info.fps)
+    rep.cuts = _merge_close(rep.cuts, rep.content, info.fps)
     rep.shots = _shots_from_cuts(rep.cuts, rep.n_frames, info.fps)
     rep.events = flashes + _events(rep, info)
+    rep.events = _dedupe(_spikes_to_flashes(rep.events, hists, rep.content, info.fps), info.fps)
     return rep
+
+
+def _dedupe(events: list[dict], fps: float) -> list[dict]:
+    flashes = sorted((e for e in events if e["kind"] == "flash_frame"), key=lambda e: (not e.get("aba"), e["t"]))
+    kept: list[dict] = []
+    for f in flashes:
+        if all(abs(f["t"] - k["t"]) > 0.15 for k in kept):
+            kept.append(f)
+    covered = lambda t: any(k["t"] - 0.1 <= t <= k.get("end", k["t"]) + 0.1 for k in kept)  # noqa: E731
+    rest = [e for e in events if e["kind"] != "flash_frame" and not (e["kind"] == "intra_shot_jump" and covered(e["t"]))]
+    return sorted(kept + rest, key=lambda e: e["t"])
+
+
+def _spikes_to_flashes(events: list[dict], hists, content: np.ndarray, fps: float) -> list[dict]:
+    """An intra-shot jump that jumps back within a few frames to the same picture is an inserted
+    flash (A-B-A), the cleanest glitch signature there is."""
+    out, used = [], set()
+    jumps = sorted((e for e in events if e["kind"] == "intra_shot_jump"), key=lambda e: e["t"])
+    for e in jumps:
+        fi = int(round(e["t"] * fps))
+        if fi in used or fi < 1:
+            continue
+        for k in range(1, 6):
+            j = fi + k
+            if j >= len(hists):
+                break
+            if content[j] > 0.10 and cv2.compareHist(hists[fi - 1], hists[j], cv2.HISTCMP_BHATTACHARYYA) < 0.25 \
+                    and cv2.compareHist(hists[fi - 1], hists[fi], cv2.HISTCMP_BHATTACHARYYA) > 0.3:
+                out.append({"kind": "flash_frame", "t": fi / fps, "end": j / fps, "frames": k, "aba": True,
+                            "detail": f"{k}-frame flash of a different image inside a continuous shot"})
+                used.update(range(fi, j + 1))
+                break
+    keep = [e for e in events if not (e["kind"] == "intra_shot_jump" and int(round(e["t"] * fps)) in used)]
+    return keep + out
 
 
 def _absorb_flashes(cuts: list[int], hists: list[np.ndarray], fps: float) -> tuple[list[int], list[dict]]:
@@ -123,13 +159,21 @@ def _detect_cuts(score: np.ndarray, fps: float) -> list[int]:
         neigh = np.concatenate([score[lo:i], score[i + 1:hi]])
         base = float(np.mean(neigh)) if len(neigh) else 0.0
         ratio = s / (base + 0.02)
-        if (s > 0.35 and ratio > 2.2) or (s > 0.18 and ratio > 3.5):
-            if cuts and i - cuts[-1] < min_gap:
-                if s > score[cuts[-1]]:
-                    cuts[-1] = i
-                continue
+        if (s > 0.35 and ratio > 2.2) or (s > 0.18 and ratio > 3.5) or s > 0.6:
             cuts.append(i)
     return cuts
+
+
+def _merge_close(cuts: list[int], score: np.ndarray, fps: float) -> list[int]:
+    min_gap = max(2, int(round(fps * 0.12)))
+    out: list[int] = []
+    for c in cuts:
+        if out and c - out[-1] < min_gap:
+            if score[c] > score[out[-1]]:
+                out[-1] = c
+            continue
+        out.append(c)
+    return out
 
 
 def _shots_from_cuts(cuts: list[int], n: int, fps: float) -> list[Shot]:
@@ -161,13 +205,19 @@ def _events(rep: SignalReport, info: VideoInfo) -> list[dict]:
         if dur >= 0.25 and a / fps > 0.3 and b / fps < info.duration - 0.3:
             ev.append({"kind": "black", "t": a / fps, "end": b / fps, "detail": f"{dur:.2f}s of black"})
 
-    # Frozen video: zero motion for a sustained stretch inside a shot.
+    # Frozen video: an exact hold (no pixel change at all) inside a shot that moves around it.
     still = rep.luma_diff < 0.15
+    dark_near = lambda a, b: bool(np.any(rep.luma[max(0, a - int(fps * 0.5)):b + int(fps * 0.5)] < 14))  # noqa: E731
     for a, b in _runs(still):
         dur = (b - a) / fps
-        if dur >= 0.8:
-            ev.append({"kind": "freeze", "t": a / fps, "end": b / fps,
-                       "detail": f"picture frozen for {dur:.1f}s"})
+        if dur < 0.6 or dark_near(a, b):
+            continue
+        w = int(fps * 0.6)
+        before = rep.luma_diff[max(1, a - w):a]
+        after = rep.luma_diff[b + 1:b + 1 + w]
+        moving = max(float(np.mean(before)) if len(before) else 0, float(np.mean(after)) if len(after) else 0)
+        ev.append({"kind": "freeze", "t": a / fps, "end": b / fps, "inside_motion": moving > 0.6,
+                   "detail": f"picture frozen for {dur:.1f}s"})
 
     # Intra-shot spikes: a single-frame jump far above the shot's own motion level
     # (morph pops, frame drops, generation seams) that is not a cut.

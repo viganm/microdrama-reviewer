@@ -1,0 +1,63 @@
+{
+ "video": "ep2_duke.inj.mp4",
+ "source": "ep2_duke.mp4",
+ "donor": "ep4_mafia_don.mp4",
+ "notes": [
+  {
+   "t": 3.47,
+   "category": "continuity",
+   "subtype": "lighting_jump",
+   "description": "The lighting jumps to a cold night-time look for one shot inside the scene.",
+   "severity": "critical"
+  },
+  {
+   "t": 28.87,
+   "category": "continuity",
+   "subtype": "mirrored_shot",
+   "description": "The shot is mirrored: positions and screen direction flip against the surrounding shots.",
+   "severity": "minor"
+  },
+  {
+   "t": 38.13,
+   "category": "visual",
+   "subtype": "frozen_frame",
+   "description": "The picture freezes for about a second mid-shot.",
+   "severity": "minor"
+  },
+  {
+   "t": 46.22,
+   "category": "audio",
+   "subtype": "dropout",
+   "description": "The dialogue cuts out for about a second mid-line.",
+   "severity": "critical"
+  },
+  {
+   "t": 68.47,
+   "category": "audio",
+   "subtype": "volume_jump",
+   "description": "The audio level jumps up sharply for this shot.",
+   "severity": "minor"
+  },
+  {
+   "t": 83.97,
+   "category": "character",
+   "subtype": "face_swap",
+   "description": "The main character's face changes to a different person's face in this shot (same costume and hair).",
+   "severity": "critical"
+  },
+  {
+   "t": 93.32,
+   "category": "visual",
+   "subtype": "flash_frame",
+   "description": "Two frames of an unrelated shot flash on screen mid-shot.",
+   "severity": "minor"
+  },
+  {
+   "t": 106.67,
+   "category": "visual",
+   "subtype": "lipsync",
+   "description": "Dialogue is out of sync with the lips in this shot (audio late).",
+   "severity": "critical"
+  }
+ ]
+}

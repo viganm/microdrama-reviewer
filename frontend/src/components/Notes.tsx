@@ -126,11 +126,13 @@ function NoteCard({ jobId, issue: i, selected, onSelect, onSeek }: {
       tabIndex={0}
       onKeyDown={(e) => e.key === "Enter" && onSelect(i)}
       aria-current={selected || undefined}
-      aria-label={`${i.timecode}, ${i.severity}, ${i.category_label}: ${i.description}`}
+      aria-label={`${tc(i.t)}, ${i.severity}, ${i.category_label}: ${i.description}`}
     >
       <div className="row1">
         <span className="tcv tnum">{tc(i.t)}</span>
-        <span className={`sev ${i.severity}`}>{i.severity === "critical" ? "Critical" : "Minor"}</span>
+        <span className="sevcell">
+          <span className={`sev ${i.severity}`}>{i.severity === "critical" ? "Critical" : "Minor"}</span>
+        </span>
         <span className={`cat c-${i.category}`}>{i.category_label}</span>
         <span className="shotv tnum">{i.shots.length ? `Shot ${i.shots.join(" → ")}` : ""}</span>
       </div>
