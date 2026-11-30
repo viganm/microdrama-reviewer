@@ -22,7 +22,7 @@ STILL_FPS = 5
 class FrameStore:
     def __init__(self, src: Path, root: Path, info: VideoInfo):
         self.src = src
-        self.dir = root / "stills"
+        self.dir = root / "stills"  # root is a scratch dir; stills are deleted after the review
         self.info = info
         self.dir.mkdir(parents=True, exist_ok=True)
         self._proc: subprocess.Popen | None = None
@@ -59,7 +59,7 @@ class FrameStore:
         return _read(str(p))
 
 
-@lru_cache(maxsize=256)
+@lru_cache(maxsize=16)
 def _read(path: str) -> np.ndarray | None:
     img = cv2.imread(path, cv2.IMREAD_COLOR)
     return None if img is None else cv2.cvtColor(img, cv2.COLOR_BGR2RGB)

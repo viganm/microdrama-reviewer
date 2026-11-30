@@ -3,6 +3,7 @@ stills, evidence, job.json, result.json), so a restart loses nothing that finish
 from __future__ import annotations
 
 import json
+import shutil
 import threading
 import time
 import traceback
@@ -70,6 +71,9 @@ def _run(jid: str, src: Path) -> None:
     try:
         result = review(src, job_dir(jid), on_progress)
         m = read(jid) or meta
+        if (job_dir(jid) / "proxy.mp4").exists():
+            src.unlink(missing_ok=True)  # the browser proxy is all the UI needs
+        _prune()
         m.update({"status": "done", "finished": time.time(),
                   "summary": result["summary"], "duration": result["video"]["duration"],
                   "cost_usd": result["cost"]["cost_usd"], "seconds": result["timings"]["total"]})
@@ -86,6 +90,13 @@ def _friendly(e: Exception) -> str:
     if "No video stream" in msg or "Invalid data" in msg or "ffprobe" in msg:
         return "This file could not be read as a video. Upload an MP4, MOV or WebM episode."
     return f"The review stopped: {type(e).__name__}: {msg[:300]}"
+
+
+def _prune(keep: int = int(__import__("os").getenv("KEEP_REVIEWS", "25"))) -> None:
+    """The volume is small; keep the newest reviews only."""
+    dirs = sorted((d for d in config.JOBS_DIR.iterdir() if d.is_dir()), reverse=True)
+    for d in dirs[keep:]:
+        shutil.rmtree(d, ignore_errors=True)
 
 
 def list_jobs(limit: int = 30) -> list[dict]:

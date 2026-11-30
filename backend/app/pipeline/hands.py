@@ -11,17 +11,19 @@ from mediapipe.tasks.python import vision
 
 from .. import config
 
-_local = threading.local()
+_lock = threading.Lock()
+_hand = None
 
 
 def _model():
-    if not hasattr(_local, "hand"):
+    global _hand
+    if _hand is None:
         opts = vision.HandLandmarkerOptions(
             base_options=mpt.BaseOptions(model_asset_path=str(config.MODELS_DIR / "hand_landmarker.task")),
             num_hands=4, running_mode=vision.RunningMode.IMAGE,
             min_hand_detection_confidence=0.35, min_hand_presence_confidence=0.35)
-        _local.hand = vision.HandLandmarker.create_from_options(opts)
-    return _local.hand
+        _hand = vision.HandLandmarker.create_from_options(opts)
+    return _hand
 
 
 def detect(rgb: np.ndarray, work_long: int = 720) -> list[dict]:
@@ -29,7 +31,8 @@ def detect(rgb: np.ndarray, work_long: int = 720) -> list[dict]:
     h, w = rgb.shape[:2]
     s = work_long / max(h, w)
     small = np.ascontiguousarray(cv2.resize(rgb, (int(w * s), int(h * s)), interpolation=cv2.INTER_AREA))
-    res = _model().detect(mp.Image(image_format=mp.ImageFormat.SRGB, data=small))
+    with _lock:  # one shared model: MediaPipe graphs are not thread-safe and each copy costs memory
+        res = _model().detect(mp.Image(image_format=mp.ImageFormat.SRGB, data=small))
     out = []
     for i, lm in enumerate(res.hand_landmarks or []):
         xs = np.array([p.x for p in lm])

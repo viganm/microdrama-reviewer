@@ -7,6 +7,8 @@
 from __future__ import annotations
 
 import json
+import shutil
+import tempfile
 import time
 import traceback
 from concurrent.futures import ThreadPoolExecutor
@@ -35,7 +37,7 @@ ProgressFn = Callable[[dict], None]
 
 
 def review(src: Path, job_dir: Path, on_progress: ProgressFn | None = None,
-           make_proxy: bool = True) -> dict:
+           make_proxy: bool = True, keep_scratch: bool = False) -> dict:
     t_start = time.time()
     state = {"stage": "ingest", "stages": {k: {"label": l, "status": "pending", "detail": ""} for k, l in STAGES},
              "log": []}
@@ -69,9 +71,10 @@ def review(src: Path, job_dir: Path, on_progress: ProgressFn | None = None,
     job_dir.mkdir(parents=True, exist_ok=True)
     pool = ThreadPoolExecutor(max_workers=4)
     proxy_f = pool.submit(media.make_proxy, src, job_dir / "proxy.mp4", info) if make_proxy else None
-    store = FrameStore(src, job_dir, info)
+    scratch = Path(tempfile.mkdtemp(prefix="slate-"))
+    store = FrameStore(src, scratch, info)
     store.start()
-    wav = job_dir / "audio.wav"
+    wav = scratch / "audio.wav"
     has_audio = info.has_audio and media.extract_audio(src, wav)
     stage("ingest", "done", f"{info.width}x{info.height}, {info.duration:.1f}s, {info.fps:.2f} fps")
 
@@ -133,6 +136,7 @@ def review(src: Path, job_dir: Path, on_progress: ProgressFn | None = None,
     pool.shutdown(wait=False)
 
     issues = _issues(ctx, final)
+    analysis = _analysis(ctx)
     result = {
         "version": 1,
         "video": info.to_dict(),
@@ -143,13 +147,15 @@ def review(src: Path, job_dir: Path, on_progress: ProgressFn | None = None,
             "by_category": {k: sum(i["category"] == k for i in issues) for k in CATEGORY_LABEL},
             "story": ctx.characters.get("story"),
         },
-        "analysis": _analysis(ctx),
+        "analysis": analysis,
         "candidates": [c.to_dict() for c in cands],
         "cost": ledger.to_dict(),
         "timings": {**timings, "total": round(time.time() - t_start, 1)},
         "errors": errors,
     }
     result = json.loads(json.dumps(result, default=_jsonable))
+    if not keep_scratch:
+        shutil.rmtree(scratch, ignore_errors=True)
     (job_dir / "result.json").write_text(json.dumps(result, indent=1))
     return result
 
