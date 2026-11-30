@@ -196,12 +196,14 @@ def run(ctx: ReviewContext) -> list[Candidate]:
         ob = min(tr.obs, key=lambda o: abs(o.t - (m["t0"] + 0.3)))
         cat = "audio" if v.verdict == "mouthing_without_voice" else "visual"
         conf = v.confidence
+        sev = v.severity
         if v.verdict == "lips_not_moving":
+            sev = "minor"
             # Voice-over and inner monologue look exactly like this; only a strong case survives.
             conf *= 0.6 if m.get("open_range", 0) < 0.02 else 0.45
         cands.append(Candidate(
             source="lipsync", category=cat, subtype=bad[v.verdict], t=m["t0"], end=m["t1"],
-            description=v.description, severity=v.severity, confidence=conf, shots=[tr.shot],
+            description=v.description, severity=sev, confidence=conf, shots=[tr.shot],
             evidence=[Evidence(ob.t, "crop", ob.box, "mouth"), Evidence(ob.t)],
             data={k: (round(val, 3) if isinstance(val, float) else val) for k, val in m.items() if k != "_score"}))
     ctx.progress("lipsync", f"Checked lip-sync on {len(jobs)} dialogue moments")

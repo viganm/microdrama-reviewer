@@ -46,7 +46,10 @@ confirm it. Reject only when costume and role show two genuinely different peopl
 extras), or when the difference is just angle, lighting, expression or occlusion.
 - Continuity notes: confirm both images are from the same scene and show the same object/area. A reverse angle or tighter framing that simply hides something is not a disappearance.
 - Visual defect notes: the defect must be visible in the zoom and not be motion blur or depth-of-field blur; the neighbouring frames help you tell a one-frame smear from a malformed hand.
-- Text notes: compare the claimed text with what is legible in the frames."""
+- Text notes: compare the claimed text with what is legible in the frames.
+- "Lips not moving" notes: microdramas use voice-over and inner monologue constantly. Reject unless the visible \
+character is clearly the one speaking aloud (answering someone in an exchange, shouting); if the line could be \
+narration or a thought, reject it."""
 
 
 class EditorialDecision(BaseModel):
