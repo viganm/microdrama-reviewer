@@ -40,6 +40,7 @@ export interface Shot {
 
 export interface CastMember {
   id: string;
+  name?: string | null;
   face: string;
   shots: number[];
   screen_time: number;
@@ -75,6 +76,29 @@ export interface Result {
   };
   timings: Record<string, number>;
   errors: string[];
+  previous_cut?: PreviousCut | null;
+  series?: { name: string; characters: { cluster: string; name: string; similarity: number }[] } | null;
+}
+
+export type CarryStatus = "fixed" | "still_there" | "removed" | "unclear";
+
+export interface PreviousCut {
+  id: string;
+  filename: string;
+  similarity: number;
+  counts: Record<CarryStatus, number>;
+  notes: {
+    prev_id: string;
+    prev_t: number;
+    t: number;
+    anchored: boolean;
+    category: Category;
+    category_label: string;
+    severity: Severity;
+    description: string;
+    status: CarryStatus;
+    explanation: string;
+  }[];
 }
 
 export interface StageState {
@@ -120,15 +144,22 @@ async function json<T>(r: Response): Promise<T> {
 
 export const api = {
   health: () => fetch("/api/health").then((r) => json<{ ok: boolean; llm: boolean }>(r)),
-  list: () => fetch("/api/reviews").then((r) => json<Job[]>(r)),
+  list: () => {
+    const ids = myReviews();
+    return ids.length
+      ? fetch(`/api/reviews?ids=${encodeURIComponent(ids.join(","))}`).then((r) => json<Job[]>(r))
+      : Promise.resolve([] as Job[]);
+  },
   get: (id: string) => fetch(`/api/reviews/${id}`, { cache: "no-store" }).then((r) => json<Job>(r)),
   videoUrl: (id: string) => `/api/reviews/${id}/video`,
   fileUrl: (id: string, rel: string) => `/api/reviews/${id}/files/${rel}`,
-  upload(file: File, onProgress: (fraction: number) => void): Promise<{ id: string }> {
+  upload(file: File, onProgress: (fraction: number) => void, previous = "auto"): Promise<{ id: string }> {
     return new Promise((resolve, reject) => {
       const xhr = new XMLHttpRequest();
       const form = new FormData();
       form.append("file", file);
+      if (previous === "auto") form.append("candidates", myReviews().join(","));
+      else if (previous !== "none") form.append("previous", previous);
       xhr.open("POST", "/api/reviews");
       xhr.upload.onprogress = (e) => e.lengthComputable && onProgress(e.loaded / e.total);
       xhr.onload = () => {
@@ -145,6 +176,25 @@ export const api = {
     });
   },
 };
+
+/** Reviews are private to the browser that made or opened them; ids live only in localStorage. */
+const KEY = "slate.reviews";
+export function myReviews(): string[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(KEY) || "[]");
+    return Array.isArray(v) ? v.filter((x) => typeof x === "string") : [];
+  } catch {
+    return [];
+  }
+}
+export function rememberReview(id: string): void {
+  try {
+    const ids = [id, ...myReviews().filter((x) => x !== id)].slice(0, 30);
+    localStorage.setItem(KEY, JSON.stringify(ids));
+  } catch {
+    /* private mode: the list just stays empty */
+  }
+}
 
 export const CATEGORIES: { key: Category; label: string; short: string }[] = [
   { key: "character", label: "Character consistency", short: "Character" },

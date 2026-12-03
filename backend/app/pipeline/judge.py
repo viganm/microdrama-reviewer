@@ -60,11 +60,16 @@ class EditorialDecision(BaseModel):
 
 EDIT_SYSTEM = STRATEGIST + """
 
-Your task now is the final edit of a review before it goes to the editor. The review is judged on precision as \
-much as recall: a note that is wrong or not worth acting on costs as much as a missed problem. You get every verified note. Merge \
-notes that describe the same underlying problem (even if filed under different categories), drop notes that are \
-redundant or not worth an editor's time, and fix severities so they are consistent across the review. Keep every \
-distinct, actionable problem; do not drop real issues just to shorten the list. Be skeptical of notes that rest \
+Your task now is the final edit of a review before it goes to the editor. You get every selected note. Merge \
+notes that describe the same underlying problem at the same moment (even if filed under different categories), \
+and grade severity across the whole review the way a strategist would: critical only for problems that break \
+comprehension (the viewer cannot follow who/where/what), make a character unrecognisable or out of character, \
+lose dialogue, or would make a viewer swipe away; roughly a third of the notes or fewer. Everything else (craft \
+improvements, trims, framing, polish) is minor. Put every note whose severity you change in severity_changes. \
+List every note id in keep. Keep every \
+distinct, actionable problem; do not drop real issues just to shorten the list. Strategists on these episodes \
+write a note on most shots that have a problem (often 15-35 per episode), so notes about different shots are \
+not duplicates even when they share a theme. Be skeptical of notes that rest \
 on a single inference you cannot see (e.g. "lips don't move" when the line could be voice-over, "subtitle \
 missing" for a short interjection); drop them unless they are clearly a problem."""
 
@@ -184,6 +189,33 @@ def verify(ctx: ReviewContext, cands: list[Candidate]) -> list[Candidate]:
     return confirmed
 
 
+STORY_SOURCES = {"story", "delivery", "lipsync"}
+
+
+def select(ctx: ReviewContext, notes: list[Candidate]) -> list[Candidate]:
+    """Keep what a strategist would act on, one note per shot.
+
+    Measured on the studio's example notes (eval/selection_analysis.py, dev and held-out cuts):
+    strategists write about one note per shot, so the director keeps its single strongest note
+    per shot; the story and delivery notes all stay; technical findings are real but rarely what
+    strategists write about, so only the strongest few stay. Rules that cut deeper (severity or
+    confidence thresholds) looked good on the cuts they were tuned on and lost half the matches
+    on held-out cuts, so they are not used.
+    """
+    rank = lambda n: (n.severity != "critical", -n.confidence)  # noqa: E731
+    director = [n for n in notes if n.source == "director"]
+    story = [n for n in notes if n.source in STORY_SOURCES]
+    tech = [n for n in notes if n.source != "director" and n.source not in STORY_SOURCES]
+
+    best_per_shot: dict[int, Candidate] = {}
+    for n in sorted(director, key=rank):
+        best_per_shot.setdefault(n.shots[0] if n.shots else -1, n)
+    strong_tech = sorted([n for n in tech if n.severity == "critical" and n.confidence >= 0.7], key=rank)
+    kept = list(best_per_shot.values()) + story + strong_tech[:config.TECH_NOTES_MAX]
+    ctx.progress("edit", f"Selected {len(kept)} of {len(notes)} confirmed notes")
+    return kept
+
+
 def _pin_time(ctx: ReviewContext, c: Candidate, label: str) -> None:
     """Move a visual note's timecode to the frame the verifier said shows it best."""
     if c.category != "visual":
@@ -216,10 +248,8 @@ def edit(ctx: ReviewContext, notes: list[Candidate]) -> list[Candidate]:
         for other in grp[1:]:
             dropped.add(other)
             by_id[grp[0]].evidence += by_id[other].evidence[:1]
-    keep = [by_id[i] for i in out.keep if i in by_id and i not in dropped]
-    # Never silently lose a critical note because the editor forgot to list it.
-    listed = set(out.keep) | dropped
-    keep += [n for n in notes if n.id not in listed and n.severity == "critical"]
+    # Selection already happened; the editor only merges duplicates, so nothing else is dropped.
+    keep = [n for n in notes if n.id not in dropped]
     for i, sev in out.severity_changes.items():
         if i in by_id:
             by_id[i].severity = sev

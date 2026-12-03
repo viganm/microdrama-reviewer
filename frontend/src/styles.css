@@ -431,6 +431,7 @@ img { display: block; }
   background: #000;
   outline: 1px solid var(--rule);
 }
+.viewport.landscape { height: auto; width: min(46vw, 620px); align-self: center; }
 .viewport video { width: 100%; height: 100%; object-fit: contain; display: block; background: #000; }
 .viewport .frame-box {
   position: absolute;
@@ -663,6 +664,48 @@ img { display: block; }
 .empty-state { padding: 40px 24px; color: var(--ink-2); text-align: left; }
 .empty-state h3 { margin: 0 0 6px; color: var(--ink); font-size: 16px; }
 .empty-state p { margin: 0; max-width: 44ch; }
+
+/* new cut of ... (upload) */
+.cut-of { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-top: 1px solid var(--rule); }
+.cut-of select {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  background: var(--raised);
+  color: var(--ink);
+  border: 1px solid var(--rule-strong);
+  border-radius: 2px;
+  font: inherit;
+  font-size: 13px;
+  padding: 0 8px;
+}
+
+/* previous cut */
+.cut-counts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.st {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 7px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-variation-settings: "wdth" 72;
+  border: 1px solid var(--rule-strong);
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+.st.still_there { border-color: var(--led); color: var(--led-ink); }
+.st.fixed { border-color: var(--cat-audio); color: var(--cat-audio); }
+.st.removed { color: var(--ink-3); }
+.st.unclear { border-color: var(--amber); color: var(--amber); }
+.carry { padding: 12px 14px; border-bottom: 1px solid var(--rule); cursor: pointer; }
+.carry:hover { background: var(--raised); }
+.carry.cur { background: var(--raised-2); }
+.carry-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font-size: 12px; }
+.carry-desc { margin-top: 6px; font-size: 14px; }
+.carry-why { margin-top: 4px; font-size: 12.5px; color: var(--ink-2); }
 
 /* perceived-data panels */
 .panel { flex: 1; overflow-y: auto; min-height: 0; }

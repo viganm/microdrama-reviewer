@@ -19,7 +19,7 @@ from ..schema import Candidate, Evidence, ReviewContext
 
 
 class CharacterInShot(BaseModel):
-    label: str = Field(description="The yellow box label (e.g. C2) if this person has one, else 'none'.")
+    label: str = Field(description="The yellow box label (a name, or C2 etc.) if this person has one, else 'none'.")
     who: str = Field(description="Short identifying description, e.g. 'little girl in red hood'.")
     hair: str
     outfit: str
@@ -96,7 +96,7 @@ def run(ctx: ReviewContext) -> list[Candidate]:
                 for tr in ctx.faces.tracks_in(t - 0.15, t + 0.15):
                     ob = min(tr.obs, key=lambda o: abs(o.t - t))
                     if abs(ob.t - t) < 0.25:
-                        boxes.append((f"C{tr.cluster}", ob.box))
+                        boxes.append((ctx.who(tr.cluster), ob.box))
                 f = draw_boxes(f, boxes)
             imgs += llm.labelled(f"Frame {name} at {t:.2f}s", resize_long(f, 1024), 1024)
         lines = [ln for ln in ctx.audio.lines if ln.end > shot.start and ln.start < shot.end]

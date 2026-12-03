@@ -3,13 +3,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, CATEGORIES, type Category, type Issue, type Job, type Result, type Severity } from "../api";
 import Notes from "../components/Notes";
-import { CastPanel, RunPanel, ScriptPanel, ShotsPanel, SoundPanel } from "../components/Panels";
+import { CastPanel, CutPanel, RunPanel, ScriptPanel, ShotsPanel, SoundPanel } from "../components/Panels";
 import Player from "../components/Player";
 import Rail from "../components/Rail";
 import { Cell, Strip } from "../components/Strip";
 import { duration } from "../time";
 
-type Tab = "notes" | "shots" | "cast" | "script" | "sound" | "run";
+type Tab = "notes" | "cut" | "shots" | "cast" | "script" | "sound" | "run";
 const RATES = [1, 0.5, 0.25];
 
 function useNarrow() {
@@ -148,6 +148,7 @@ export default function Review({ job, result }: { job: Job; result: Result }) {
   const s = result.summary;
   const tabs: { k: Tab; label: string; n?: number }[] = [
     { k: "notes", label: "Notes", n: all.length },
+    ...(result.previous_cut ? [{ k: "cut" as Tab, label: "Previous cut", n: result.previous_cut.notes.length }] : []),
     { k: "shots", label: "Shots", n: result.analysis.shots.length },
     { k: "cast", label: "Cast" },
     { k: "script", label: "Script" },
@@ -165,6 +166,7 @@ export default function Review({ job, result }: { job: Job; result: Result }) {
         }
       >
         <Cell label="Episode" grow>{job.filename}</Cell>
+        {result.series && <Cell label="Series">{result.series.name}</Cell>}
         <Cell label="Length">{duration(dur)}</Cell>
         <Cell label="Shots">{result.analysis.shots.length}</Cell>
         <Cell label="Notes">{s.total}</Cell>
@@ -234,6 +236,7 @@ export default function Review({ job, result }: { job: Job; result: Result }) {
               onSeek={seek}
             />
           )}
+          {tab === "cut" && result.previous_cut && <CutPanel cut={result.previous_cut} t={t} onSeek={seek} />}
           {tab === "shots" && <ShotsPanel jobId={job.id} result={result} t={t} issues={all} onSeek={seek} />}
           {tab === "cast" && <CastPanel jobId={job.id} result={result} onSeek={seek} />}
           {tab === "script" && <ScriptPanel result={result} t={t} onSeek={seek} />}

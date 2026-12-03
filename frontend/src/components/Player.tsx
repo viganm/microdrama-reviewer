@@ -27,7 +27,7 @@ export default function Player(p: Props) {
   const showBox = !!box && Math.abs(p.t - (p.selected?.t ?? 0)) < 0.7;
   return (
     <div className="picture">
-      <div className="viewport" style={{ ["--ar" as string]: `${p.aspect}` }}>
+      <div className={`viewport${p.aspect > 1 ? " landscape" : ""}`} style={{ ["--ar" as string]: `${p.aspect}` }}>
         <video
           ref={p.videoRef}
           src={p.src}

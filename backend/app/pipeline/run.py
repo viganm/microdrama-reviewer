@@ -19,25 +19,29 @@ import numpy as np
 
 from . import audio, faces, llm, media, signals
 from .frames import FrameStore, crop, save_jpeg
-from .inspectors import (artifacts, audio_judge, characters, colour, continuity, lipsync, shot_log, story,
-                         text_audio_xcheck)
-from . import judge
+from .inspectors import (artifacts, audio_judge, characters, colour, continuity, delivery, director, lipsync,
+                         shot_log, story, text_audio_xcheck)
+from . import cuts, judge
+from . import series as series_lib
 from .schema import CATEGORY_LABEL, Candidate, ReviewContext
 
 STAGES = [
     ("ingest", "Reading the file"),
     ("perceive", "Shots, faces, mouths, speech and loudness"),
     ("shot_log", "Logging every shot like a script supervisor"),
-    ("inspect", "Specialist checks: characters, continuity, artifacts, lip-sync, audio, story"),
+    ("inspect", "Director's pass, characters, continuity, artifacts, delivery, audio, story"),
     ("verify", "Second look at every suspected problem"),
     ("edit", "Final edit"),
+    ("cuts", "Checking notes from the previous cut"),
 ]
 
 ProgressFn = Callable[[dict], None]
 
 
 def review(src: Path, job_dir: Path, on_progress: ProgressFn | None = None,
-           make_proxy: bool = True, keep_scratch: bool = False) -> dict:
+           make_proxy: bool = True, keep_scratch: bool = False,
+           previous: Path | None = None, candidates: list[Path] | None = None,
+           remember: bool = False) -> dict:
     t_start = time.time()
     state = {"stage": "ingest", "stages": {k: {"label": l, "status": "pending", "detail": ""} for k, l in STAGES},
              "log": []}
@@ -95,10 +99,18 @@ def review(src: Path, job_dir: Path, on_progress: ProgressFn | None = None,
     ctx = ReviewContext(job_dir=job_dir, src=src, info=info, signals=sig, faces=face_rep, audio=aud,
                         frames=store, ledger=ledger, progress=lambda k, m: note(k if k in state["stages"] else "inspect", m))
 
+    try:
+        ctx.series = series_lib.recognise(face_rep)
+    except Exception:
+        traceback.print_exc()
+    if ctx.series:
+        note("perceive", f"Recognised {ctx.series.name}: " + ", ".join(sorted(set(ctx.series.names.values()))))
+
     cands: list[Candidate] = [_technical(ctx, e) for e in sig.events + aud.events]
     cands = [c for c in cands if c is not None]
     final: list[Candidate] = []
     errors: list[str] = []
+    prev_cut: dict | None = None
 
     if llm.available():
         # -------------------------------------------------------- shot log
@@ -109,9 +121,9 @@ def review(src: Path, job_dir: Path, on_progress: ProgressFn | None = None,
 
         # --------------------------------------------------------- inspect
         stage("inspect", "running")
-        with ThreadPoolExecutor(max_workers=6) as ex:
+        with ThreadPoolExecutor(max_workers=9) as ex:
             futs = [ex.submit(_safe, m.run, ctx, errors) for m in
-                    (characters, continuity, colour, artifacts, text_audio_xcheck, audio_judge, story)]
+                    (director, characters, continuity, colour, artifacts, delivery, text_audio_xcheck, audio_judge, story)]
             for f in futs:
                 cands += f.result()
         cands += lip_f.result()
@@ -123,18 +135,38 @@ def review(src: Path, job_dir: Path, on_progress: ProgressFn | None = None,
         stage("verify", "done", f"{len(confirmed)} confirmed")
 
         stage("edit", "running")
-        final = judge.edit(ctx, confirmed)
+        final = judge.edit(ctx, judge.select(ctx, confirmed))
         stage("edit", "done", f"{len(final)} notes")
+
+        # ------------------------------------------------------ previous cut
+        stage("cuts", "running")
+        try:
+            found = cuts.find_previous(ctx, candidates or [], previous)
+            if found:
+                prev_cut = cuts.carry_over(ctx, *found)
+                c = prev_cut["counts"]
+                stage("cuts", "done", f"{c['fixed']} fixed, {c['still_there']} still there, {c['removed']} removed")
+            else:
+                stage("cuts", "done", "no earlier cut of this episode")
+        except Exception as e:  # never lose the review over the comparison
+            traceback.print_exc()
+            errors.append(f"previous-cut comparison: {type(e).__name__}: {e}")
+            stage("cuts", "done", "comparison failed")
     else:
         errors.append("ANTHROPIC_API_KEY is not set: only deterministic technical checks ran.")
         final = [c for c in cands if c.confidence >= 0.7]
-        for k in ("shot_log", "inspect", "verify", "edit"):
+        for k in ("shot_log", "inspect", "verify", "edit", "cuts"):
             stage(k, "done", "skipped (no API key)")
 
     if proxy_f:
         proxy_f.result()
     pool.shutdown(wait=False)
 
+    if ctx.series and remember:
+        try:
+            series_lib.remember(ctx.series, face_rep, store, job_dir.name)
+        except Exception:
+            traceback.print_exc()
     issues = _issues(ctx, final)
     analysis = _analysis(ctx)
     result = {
@@ -148,6 +180,8 @@ def review(src: Path, job_dir: Path, on_progress: ProgressFn | None = None,
             "story": ctx.characters.get("story"),
         },
         "analysis": analysis,
+        "previous_cut": prev_cut,
+        "series": ctx.series.to_dict() if ctx.series else None,
         "candidates": [c.to_dict() for c in cands],
         "cost": ledger.to_dict(),
         "timings": {**timings, "total": round(time.time() - t_start, 1)},
@@ -185,6 +219,8 @@ def _technical(ctx: ReviewContext, e: dict) -> Candidate | None:
     t = e["t"]
     if kind == "flash_frame":
         aba = e.get("aba", False)
+        if not aba:
+            return None  # a very short shot between two others is usually a deliberate fast cut
         desc = (f"A {e['frames']}-frame flash of an unrelated image cuts into the shot." if aba
                 else f"A {e['detail']} flashes on screen.")
         return Candidate(source="signals", category="visual", subtype="flash_frame", t=t, end=e.get("end"),
@@ -196,16 +232,16 @@ def _technical(ctx: ReviewContext, e: dict) -> Candidate | None:
                          severity="minor", confidence=0.45, shots=[ctx.shot_at(t).index],
                          evidence=_ev(ctx, t, exact=True))
     if kind == "freeze":
-        # A pixel-exact hold inside a moving shot is measured, not inferred: no visual check needed.
+        # Editors hold the last frame when a generated clip runs short; strategists let holds under ~1.5 s pass.
+        if e["end"] - t < 1.5:
+            return None
         sure = e.get("inside_motion", False)
         return Candidate(source="signals", category="visual", subtype="frozen_frame", t=t, end=e.get("end"),
                          description=f"The picture freezes for {e['end'] - t:.1f}s mid-shot while the sound carries on."
                          if sure else f"The {e['detail']}.", severity="minor", confidence=0.8 if sure else 0.4,
                          shots=[ctx.shot_at(t).index], evidence=_ev(ctx, t), needs_visual_check=not sure)
     if kind == "black":
-        return Candidate(source="signals", category="visual", subtype="black_frames", t=t, end=e.get("end"),
-                         description=f"{e['detail'].capitalize()} in the middle of the episode.", severity="minor",
-                         confidence=0.4, shots=[ctx.shot_at(t).index], evidence=_ev(ctx, t))
+        return None  # dips to black are deliberate transitions in these edits; shown in Sound/analysis, not as notes
     if kind == "audio_dropout":
         # Some mixes drop to digital silence between every line; there, silence carries no signal
         # and the audio judge decides with context. Otherwise: silence punched into the middle of
@@ -299,7 +335,8 @@ def _analysis(ctx: ReviewContext) -> dict:
         name = f"c{cid}.jpg"
         if f is not None:
             save_jpeg(crop(f, ob.box, pad=0.3, out=160), ctx.job_dir / "faces" / name, long_side=160)
-        chars.append({"id": f"C{cid}", "face": f"faces/{name}", "shots": sorted({t.shot + 1 for t in trs}),
+        chars.append({"id": f"C{cid}", "name": ctx.series.names.get(cid) if ctx.series else None,
+                      "face": f"faces/{name}", "shots": sorted({t.shot + 1 for t in trs}),
                       "screen_time": round(sum(t.end - t.start for t in trs), 1),
                       "min_similarity": round(min(t.sim_to_cluster for t in trs), 2)})
     chars.sort(key=lambda c: -c["screen_time"])

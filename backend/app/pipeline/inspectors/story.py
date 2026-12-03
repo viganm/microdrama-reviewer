@@ -75,8 +75,9 @@ def run(ctx: ReviewContext) -> list[Candidate]:
     shots = "\n".join(f"#{s.index + 1} {s.start:.1f}-{s.end:.1f}s [{ctx.shot_log.get(s.index, {}).get('shot_type', '?')}]"
                       f" {ctx.shot_log.get(s.index, {}).get('summary', '(no log)')}" for s in ctx.shots)
     dur = ctx.info.duration
+    bible = (ctx.series.brief() + "\n\n") if ctx.series is not None else ""
     content = [llm.text_block(
-        f"Pacing measurements: {_pacing(ctx)}\n\nShot-by-shot:\n{shots}\n\nTranscript:\n"
+        f"{bible}Pacing measurements: {_pacing(ctx)}\n\nShot-by-shot:\n{shots}\n\nTranscript:\n"
         f"{ctx.audio.transcript_text() or '(no dialogue)'}\n\nOpening frames:")]
     for t in (0.3, 1.5, 3.0, 5.0):
         if t < dur and (f := ctx.frames.get(t)) is not None:

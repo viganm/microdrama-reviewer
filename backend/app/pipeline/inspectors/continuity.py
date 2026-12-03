@@ -35,6 +35,10 @@ class ContinuityReview(BaseModel):
 
 
 FOCUS = {
+    "all": "PROPS, SET DRESSING, WARDROBE, HAIR/MAKEUP STATE (wet, bloody, dirty), BLOCKING, LIGHTING, TIME OF DAY "
+           "AND LOCATION: objects that appear, vanish, move or change; costume and grooming state that changes "
+           "(wet face then dry, a wound that vanishes); positions and screen direction that jump; light, time of day "
+           "or weather that flips between shots of the same scene.",
     "objects": "PROPS, SET DRESSING, WARDROBE AND BLOCKING: objects that appear, vanish, move, change hands, "
                "change colour/shape/state; furniture and set details that change; costume pieces that come and go; "
                "characters whose position/pose jumps (sitting then standing, near then far) without a cut-worthy reason; "
@@ -90,7 +94,7 @@ def run(ctx: ReviewContext) -> list[Candidate]:
 
     cands: list[Candidate] = []
     n = len(ctx.shots)
-    for focus, out in llm.pmap(one, ["objects", "light"]):
+    for focus, out in llm.pmap(one, ["all"]):
         if out is None:
             continue
         if focus == "objects":

@@ -2,14 +2,15 @@ import { useEffect, useState } from "react";
 import type { Job, StageState } from "../api";
 import { Cell, Strip } from "../components/Strip";
 
-const ORDER = ["ingest", "perceive", "shot_log", "inspect", "verify", "edit"];
+const ORDER = ["ingest", "perceive", "shot_log", "inspect", "verify", "edit", "cuts"];
 const FALLBACK: Record<string, string> = {
   ingest: "Reading the file",
   perceive: "Shots, faces, mouths, speech and loudness",
   shot_log: "Logging every shot like a script supervisor",
-  inspect: "Specialist checks: characters, continuity, artifacts, lip-sync, audio, story",
+  inspect: "Director's pass, characters, continuity, artifacts, delivery, audio, story",
   verify: "Second look at every suspected problem",
   edit: "Final edit",
+  cuts: "Checking notes from the previous cut",
 };
 
 function Flap({ status }: { status: StageState["status"] | "queued" }) {

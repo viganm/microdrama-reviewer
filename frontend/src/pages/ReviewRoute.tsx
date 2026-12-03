@@ -1,7 +1,7 @@
 import { AlertTriangle, ArrowLeft } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { api, type Job } from "../api";
+import { api, rememberReview, type Job } from "../api";
 import { Cell, Strip } from "../components/Strip";
 import Board from "./Board";
 import Review from "./Review";
@@ -18,6 +18,7 @@ export default function ReviewRoute() {
       try {
         const j = await api.get(id);
         if (!alive) return;
+        rememberReview(id);
         setJob(j);
         setError(null);
         if (j.status !== "done" && j.status !== "error") timer = window.setTimeout(tick, 1000);

@@ -41,13 +41,27 @@ def read(jid: str) -> dict | None:
         return json.loads(p.read_text())
 
 
-def create(filename: str) -> tuple[str, Path]:
-    jid = time.strftime("%y%m%d-%H%M%S-") + uuid.uuid4().hex[:6]
+def _done_dir(jid: str) -> Path | None:
+    if not jid or "/" in jid or ".." in jid:
+        return None
+    m = read(jid)
+    return job_dir(jid) if m and m.get("status") == "done" else None
+
+
+UPLOADS = Path(__import__("tempfile").gettempdir()) / "slate-uploads"   # container disk, not the small volume
+
+
+def create(filename: str, previous: str = "", candidates: list[str] | None = None) -> tuple[str, Path]:
+    # Time-sortable prefix plus 64 random bits: review links are capabilities, so they must not be guessable.
+    jid = time.strftime("%y%m%d-%H%M%S-") + uuid.uuid4().hex[:16]
     d = job_dir(jid)
     d.mkdir(parents=True, exist_ok=True)
     suffix = Path(filename).suffix.lower() or ".mp4"
-    _write(jid, {"id": jid, "filename": filename, "status": "uploading", "created": time.time()})
-    return jid, d / f"upload{suffix}"
+    _write(jid, {"id": jid, "filename": filename, "status": "uploading", "created": time.time(),
+                 "previous": previous or None, "candidates": [c for c in (candidates or []) if c][:30]})
+    _prune()
+    UPLOADS.mkdir(parents=True, exist_ok=True)
+    return jid, UPLOADS / f"{jid}{suffix}"
 
 
 def start(jid: str, src: Path) -> None:
@@ -69,10 +83,10 @@ def _run(jid: str, src: Path) -> None:
             _write(jid, m)
 
     try:
-        result = review(src, job_dir(jid), on_progress)
+        prev = _done_dir(meta.get("previous") or "")
+        cands = [d for c in meta.get("candidates", []) if (d := _done_dir(c)) is not None]
+        result = review(src, job_dir(jid), on_progress, previous=prev, candidates=cands, remember=True)
         m = read(jid) or meta
-        if (job_dir(jid) / "proxy.mp4").exists():
-            src.unlink(missing_ok=True)  # the browser proxy is all the UI needs
         _prune()
         m.update({"status": "done", "finished": time.time(),
                   "summary": result["summary"], "duration": result["video"]["duration"],
@@ -83,6 +97,8 @@ def _run(jid: str, src: Path) -> None:
         m = read(jid) or meta
         m.update({"status": "error", "error": _friendly(e), "finished": time.time()})
         _write(jid, m)
+    finally:
+        src.unlink(missing_ok=True)  # the upload is only needed while reviewing; the proxy stays
 
 
 def _friendly(e: Exception) -> str:
@@ -92,11 +108,25 @@ def _friendly(e: Exception) -> str:
     return f"The review stopped: {type(e).__name__}: {msg[:300]}"
 
 
-def _prune(keep: int = int(__import__("os").getenv("KEEP_REVIEWS", "25"))) -> None:
-    """The volume is small; keep the newest reviews only."""
-    dirs = sorted((d for d in config.JOBS_DIR.iterdir() if d.is_dir()), reverse=True)
-    for d in dirs[keep:]:
-        shutil.rmtree(d, ignore_errors=True)
+def _size(d: Path) -> int:
+    return sum(f.stat().st_size for f in d.rglob("*") if f.is_file())
+
+
+def _prune() -> None:
+    """The volume is small: keep the newest reviews within a count and a size budget.
+    Reviews still queued or running are never touched."""
+    import os
+    keep_n = int(os.getenv("KEEP_REVIEWS", "40"))
+    budget = int(os.getenv("MAX_STORAGE_MB", "350")) * 1024 * 1024
+    total = 0
+    for k, d in enumerate(sorted((d for d in config.JOBS_DIR.iterdir() if d.is_dir()), reverse=True)):
+        m = read(d.name) or {}
+        if m.get("status") in ("uploading", "queued", "running"):
+            total += _size(d)
+            continue
+        total += _size(d)
+        if k >= keep_n or total > budget:
+            shutil.rmtree(d, ignore_errors=True)
 
 
 def list_jobs(limit: int = 30) -> list[dict]:

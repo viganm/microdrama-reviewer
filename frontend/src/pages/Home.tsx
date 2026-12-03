@@ -1,7 +1,7 @@
 import { AlertTriangle, ArrowRight, Upload } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { api, type Job } from "../api";
+import { api, rememberReview, type Job } from "../api";
 import { Stick, Strip } from "../components/Strip";
 import { ago, duration } from "../time";
 
@@ -11,27 +11,32 @@ const METHOD = [
   {
     k: "Perceive",
     b: "Decode every frame and every word",
-    p: "Cuts and flash frames, every face tracked and matched to a character, mouth movement, speech with word timing, loudness. All measured locally before any model looks.",
+    p: "Cuts and flash frames, every face tracked and matched to a character, mouth movement, words with timing, and the pitch, pace, pauses and loudness of every line. Measured locally before any model looks.",
   },
   {
-    k: "Log",
-    b: "Describe each shot on its own",
-    p: "A script-supervisor log per shot: wardrobe, hair, props, light, time of day, on-screen text. Describing beats spot-the-difference.",
+    k: "Recognise",
+    b: "Know the series and its characters",
+    p: "When a series bible is in the library, its cast is recognised from faces alone, so characters are named and held to how the bible says they look and must be played.",
+  },
+  {
+    k: "Direct",
+    b: "Watch it shot by shot, like a strategist",
+    p: "A director's pass asks of every shot: is it clear, needed, the right length and framing; does the cut land; does the picture show what the line says; does the performance fit.",
   },
   {
     k: "Inspect",
-    b: "Ask one narrow question at a time",
-    p: "Character galleries across the episode, continuity between shots, zoomed hands and faces, lip-sync against the spoken words, measured audio, hook and cliffhanger.",
+    b: "Then the specialists",
+    p: "Character galleries across the episode, continuity, voice delivery from measured prosody, zoomed hands and faces for AI artifacts, lip-sync, hook and cliffhanger.",
   },
   {
     k: "Verify",
-    b: "Give every suspicion a second look",
-    p: "Each candidate is re-examined on higher-resolution evidence and neighbouring frames, and kept only if the problem is visible there.",
+    b: "Keep what an editor would act on",
+    p: "Visual findings get a second look on higher-resolution evidence; the rest is selected with a strategist's sense of proportion. Timecodes come from frames and word timings, never from a model's guess.",
   },
   {
-    k: "Edit",
-    b: "Send notes, not noise",
-    p: "Duplicates merged, severities made consistent. Timecodes come from frames and word timings, never from the model's guess.",
+    k: "Track",
+    b: "Follow notes across cuts",
+    p: "Upload a new cut and the earlier review's notes are mapped onto it by aligning the dialogue, then marked fixed, still there or cut.",
   },
 ];
 
@@ -45,6 +50,7 @@ export default function Home() {
   const [error, setError] = useState<string | null>(null);
   const [jobs, setJobs] = useState<Job[] | null>(null);
   const [llm, setLlm] = useState(true);
+  const [previous, setPrevious] = useState("auto");
 
   useEffect(() => {
     api.list().then(setJobs).catch(() => setJobs([]));
@@ -76,7 +82,8 @@ export default function Home() {
     setError(null);
     setProgress(0);
     try {
-      const { id } = await api.upload(file, setProgress);
+      const { id } = await api.upload(file, setProgress, previous);
+      rememberReview(id);
       nav(`/r/${id}`);
     } catch (e) {
       setProgress(null);
@@ -166,6 +173,22 @@ export default function Home() {
                 <span>This server has no Claude API key configured, so only the technical checks will run.</span>
               </div>
             )}
+            {!!jobs?.some((j) => j.status === "done") && (
+              <label className="cut-of">
+                <span className="label">New cut of</span>
+                <select value={previous} onChange={(e) => setPrevious(e.target.value)} disabled={uploading}>
+                  <option value="auto">Detect automatically from my reviews</option>
+                  <option value="none">Not a new cut</option>
+                  {jobs
+                    .filter((j) => j.status === "done")
+                    .map((j) => (
+                      <option key={j.id} value={j.id}>
+                        {j.filename} · {ago(j.created)}
+                      </option>
+                    ))}
+                </select>
+              </label>
+            )}
             <div className="slate-foot">
               <span className="faint" style={{ fontSize: 13 }}>
                 {uploading
@@ -198,9 +221,13 @@ export default function Home() {
           </div>
 
           <div className="ruled">
-            <h2>Recent reviews</h2>
+            <h2>Your recent reviews</h2>
             {jobs === null && <div className="skel" style={{ height: 120 }} />}
-            {jobs?.length === 0 && <p className="faint" style={{ margin: "4px 0 0", fontSize: 13 }}>Reviews you run appear here.</p>}
+            {jobs?.length === 0 && (
+              <p className="faint" style={{ margin: "4px 0 0", fontSize: 13 }}>
+                Reviews you run in this browser appear here. They are private: only someone with a review's link can open it.
+              </p>
+            )}
             {!!jobs?.length && (
               <table className="recent">
                 <tbody>

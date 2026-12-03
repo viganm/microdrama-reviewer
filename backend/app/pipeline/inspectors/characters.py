@@ -12,12 +12,13 @@ from __future__ import annotations
 
 from typing import Literal
 
+import cv2
 import numpy as np
 from pydantic import BaseModel, Field
 
 from ... import config
 from .. import llm
-from ..frames import crop, upper_body_box
+from ..frames import crop, resize_long, upper_body_box
 from ..prompts import STRATEGIST
 from ..schema import Candidate, Evidence, ReviewContext
 
@@ -104,8 +105,22 @@ def run(ctx: ReviewContext) -> list[Candidate]:
         return []
     content: list[dict] = []
     index: dict[str, tuple] = {}
+    ser = ctx.series
     for gid, trs in groups:
-        content.append(llm.text_block(f"=== Group {gid} ({len(trs)} appearance{'s' if len(trs) > 1 else ''}) ==="))
+        cid = int(gid[1:]) if gid.startswith("C") else None
+        name = ser.names.get(cid) if ser is not None and cid is not None else None
+        content.append(llm.text_block(f"=== Group {gid}" + (f" = {name} (recognised from the series cast)" if name else "")
+                                      + f" ({len(trs)} appearance{'s' if len(trs) > 1 else ''}) ==="))
+        if name:
+            ref = ser.references.get(name)
+            img = cv2.imread(str(ref)) if ref else None
+            if img is not None:
+                content += llm.labelled(f"{name}: series reference image (the canonical look)",
+                                        resize_long(cv2.cvtColor(img, cv2.COLOR_BGR2RGB), 640), 640)
+            for k, mp in enumerate(ser.memory.get(name, [])[:2]):
+                m = cv2.imread(str(mp))
+                if m is not None:
+                    content += llm.labelled(f"{name} in an earlier episode", cv2.cvtColor(m, cv2.COLOR_BGR2RGB), 384)
         for tr in trs:
             ob = tr.best()
             frame = ctx.frames.get(ob.t)
@@ -123,7 +138,12 @@ def run(ctx: ReviewContext) -> list[Candidate]:
     shots_txt = "\n".join(
         f"shot {i + 1}: {l.get('location', '?')} / {l.get('time_of_day', '?')} / {l.get('summary', '')}"
         for i, l in sorted(ctx.shot_log.items()))
-    content.insert(0, llm.text_block(f"Episode shot list for context:\n{shots_txt}\n\nAppearances follow."))
+    intro = f"Episode shot list for context:\n{shots_txt}\n\nAppearances follow."
+    if ser is not None:
+        intro = (ser.brief() + "\n\nCompare each recognised character with their series reference image and earlier "
+                 "episodes too: a look that drifts from the series canon (face, hair, outfit, age, signature "
+                 "features) is a consistency note even if it is consistent within this episode.\n\n" + intro)
+    content.insert(0, llm.text_block(intro))
     out = llm.call_structured(stage="characters", model=config.MODEL_JUDGE, system=SYSTEM, content=content,
                               schema=CharacterReview, ledger=ctx.ledger, effort="high", max_tokens=24000)
     if out is None:

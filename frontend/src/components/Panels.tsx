@@ -1,5 +1,6 @@
 import { useMemo } from "react";
-import { api, type Issue, type Result } from "../api";
+import { Link } from "react-router-dom";
+import { api, type CarryStatus, type Issue, type PreviousCut, type Result } from "../api";
 import { tc } from "../time";
 
 type Seek = (t: number) => void;
@@ -39,11 +40,18 @@ export function ShotsPanel({ jobId, result, t, issues, onSeek }: { jobId: string
 export function CastPanel({ jobId, result, onSeek }: { jobId: string; result: Result; onSeek: Seek }) {
   const names = result.analysis.character_names ?? [];
   const nameFor = (id: string) => names.find((n) => n.groups.includes(id));
+  const series = result.series;
   const shotStart = (n: number) => result.analysis.shots[n - 1]?.start ?? 0;
   const cast = result.analysis.characters.filter((c) => c.shots.length > 1 || c.screen_time > 1);
   return (
     <div className="panel">
       <p className="panel-intro">
+        {series && (
+          <>
+            Recognised as <b>{series.name}</b> by matching faces against the series cast, so characters are named and
+            checked against the series bible and earlier episodes.{" "}
+          </>
+        )}
         Every face is tracked and matched by identity across the episode. The lowest match shows how far a character drifts
         from their own average look: 1.00 means identical, and below 0.36 the recogniser would call it a different person.
       </p>
@@ -55,7 +63,7 @@ export function CastPanel({ jobId, result, onSeek }: { jobId: string; result: Re
             <div className="plate" key={c.id}>
               <img src={api.fileUrl(jobId, c.face)} alt={n?.name ?? c.id} loading="lazy" />
               <div>
-                <div className="nm">{n?.name ?? `Face group ${c.id}`}</div>
+                <div className="nm">{c.name ?? n?.name ?? `Face group ${c.id}`}</div>
                 {n?.reference_look && <div className="look">{n.reference_look}</div>}
                 <div className="facts tnum">
                   <span>{c.shots.length} shots</span>
@@ -260,6 +268,54 @@ export function RunPanel({ result }: { result: Result }) {
           </div>
         )}
       </div>
+    </div>
+  );
+}
+
+const STATUS: Record<CarryStatus, string> = {
+  fixed: "Fixed",
+  still_there: "Still there",
+  removed: "Moment cut",
+  unclear: "Check by ear",
+};
+
+export function CutPanel({ cut, t, onSeek }: { cut: PreviousCut; t: number; onSeek: Seek }) {
+  const order: CarryStatus[] = ["still_there", "unclear", "fixed", "removed"];
+  const notes = [...cut.notes].sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status) || a.t - b.t);
+  return (
+    <div className="panel">
+      <div className="panel-intro">
+        Compared with the earlier cut{" "}
+        <Link to={`/r/${cut.id}`}>{cut.filename}</Link>. Its {cut.notes.length} notes were mapped onto this cut by
+        aligning the dialogue, then each moment was re-checked.
+        <div className="cut-counts tnum">
+          <span className="st still_there">{cut.counts.still_there} still there</span>
+          <span className="st fixed">{cut.counts.fixed} fixed</span>
+          <span className="st removed">{cut.counts.removed} cut</span>
+          {cut.counts.unclear > 0 && <span className="st unclear">{cut.counts.unclear} to check by ear</span>}
+        </div>
+      </div>
+      {notes.map((n) => (
+        <div
+          key={n.prev_id}
+          className={`carry${Math.abs(t - n.t) < 0.6 ? " cur" : ""}`}
+          role="button"
+          tabIndex={0}
+          onClick={() => n.status !== "removed" && onSeek(n.t)}
+          onKeyDown={(e) => e.key === "Enter" && n.status !== "removed" && onSeek(n.t)}
+        >
+          <div className="carry-head">
+            <span className={`st ${n.status}`}>{STATUS[n.status]}</span>
+            <span className="tnum faint">
+              was {tc(n.prev_t)}
+              {n.status !== "removed" && <> → now {tc(n.t)}{n.anchored ? "" : " (approx.)"}</>}
+            </span>
+            <span className={`cat c-${n.category}`}>{n.category_label}</span>
+          </div>
+          <div className="carry-desc">{n.description}</div>
+          {n.explanation && <div className="carry-why">{n.explanation}</div>}
+        </div>
+      ))}
     </div>
   );
 }

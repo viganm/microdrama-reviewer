@@ -67,15 +67,16 @@ def probe(path: Path) -> VideoInfo:
 
 
 def make_proxy(src: Path, dst: Path, info: VideoInfo) -> None:
-    """H.264/AAC faststart copy for reliable, seekable playback in every browser."""
-    vf = "scale='min(1080,iw)':-2" if info.width <= info.height else "scale=-2:'min(1080,ih)'"
+    """H.264/AAC faststart copy for reliable, seekable playback in every browser. 720p is plenty for the
+    player (analysis always reads the original), and keeps the server's disk small."""
+    vf = "scale='min(720,iw)':-2" if info.width <= info.height else "scale=-2:'min(720,ih)'"
     cmd = [
         "ffmpeg", "-y", "-v", "error", "-i", str(src), "-vf", vf,
-        "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p", *_T,
+        "-c:v", "libx264", "-preset", "veryfast", "-crf", "25", "-pix_fmt", "yuv420p", *_T,
         "-g", "15",  # dense keyframes -> frame-accurate seeking from the issue list
         "-movflags", "+faststart",
     ]
-    cmd += ["-c:a", "aac", "-b:a", "128k"] if info.has_audio else ["-an"]
+    cmd += ["-c:a", "aac", "-b:a", "96k"] if info.has_audio else ["-an"]
     _run(cmd + [str(dst)])
 
 

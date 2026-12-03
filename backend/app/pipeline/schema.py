@@ -77,6 +77,13 @@ class ReviewContext:
     shot_log: dict[int, dict] = field(default_factory=dict)       # shot index -> structured log
     characters: dict[str, Any] = field(default_factory=dict)       # cluster id -> character profile
     hands: dict[float, list[tuple[float, float, float, float]]] = field(default_factory=dict)
+    series: Any = None                                              # SeriesMatch when the series is recognised
+
+    def who(self, cluster: int) -> str:
+        """Character name for a face cluster when the series is known, else its cluster label."""
+        if self.series is not None and cluster in self.series.names:
+            return self.series.names[cluster]
+        return f"C{cluster}"
 
     @property
     def shots(self) -> list[Shot]:

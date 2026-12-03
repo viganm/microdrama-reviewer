@@ -106,7 +106,7 @@ def run(ctx: ReviewContext) -> list[Candidate]:
         content = [llm.text_block(head + "\nFilmstrip:")] + film
         if crops:
             content += [llm.text_block("Zoomed crops:")] + crops
-        out = llm.call_structured(stage="artifacts", model=config.MODEL_SCAN, system=SYSTEM, content=content,
+        out = llm.call_structured(stage="artifacts", model=config.MODEL_FAST, system=SYSTEM, content=content,
                                   schema=ArtifactReview, ledger=ctx.ledger, effort="medium", max_tokens=8000)
         return shot, out, refs
 

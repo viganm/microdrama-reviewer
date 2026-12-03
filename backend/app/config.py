@@ -21,6 +21,10 @@ FRONTEND_DIST = ROOT / "frontend" / "dist"
 MODEL_JUDGE = os.getenv("MODEL_JUDGE", "claude-opus-5-5")
 MODEL_SCAN = os.getenv("MODEL_SCAN", "claude-sonnet-5-5")
 MODEL_FAST = os.getenv("MODEL_FAST", "claude-haiku-5-5")
+MODEL_DIRECTOR = os.getenv("MODEL_DIRECTOR", MODEL_JUDGE)
+DIRECTOR_PER_WINDOW = int(os.getenv("DIRECTOR_PER_WINDOW", "99"))   # selection happens later, in judge.select
+TECH_NOTES_MAX = int(os.getenv("TECH_NOTES_MAX", "5"))
+SERIES_LIBRARY = os.getenv("SERIES_LIBRARY", "1") != "0"   # 0 = review from the video alone
 LLM_CONCURRENCY = int(os.getenv("LLM_CONCURRENCY", "12"))
 
 # $ per 1M tokens (input, output, cache_read). Used for the per-review cost meter.

@@ -20,3 +20,4 @@ eval/inj_*.log
 .impeccable/
 .claude/
 eval/bench3/*.mp4
+eval/ground_truth/

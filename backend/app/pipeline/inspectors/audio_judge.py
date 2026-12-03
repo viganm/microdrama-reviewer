@@ -12,12 +12,12 @@ from .. import llm
 from ..prompts import STRATEGIST
 from ..schema import Candidate, Evidence, ReviewContext
 
-IGNORED = {"word_across_cut"}  # L-cuts/J-cuts are normal editing; only meaningful combined with a hard drop
+IGNORED = {"word_across_cut", "abrupt_end"}  # an episode ending on a hard cut is normal for a cliffhanger  # L-cuts/J-cuts are normal editing; only meaningful combined with a hard drop
 
 
 class AudioNote(BaseModel):
     event: int = Field(description="Index of the measured event this note is about.")
-    subtype: Literal["volume_jump", "abrupt_cut", "dropout", "missing_voice", "clipping", "abrupt_ending",
+    subtype: Literal["volume_jump", "abrupt_cut", "dropout", "missing_voice", "clipping",
                      "level_inconsistent", "room_tone_jump"]
     description: str
     severity: Literal["critical", "minor"]
@@ -36,7 +36,8 @@ quieter than the rest, clipping), the transcript with each line's level, and the
 each shot. Decide which events a strategist would note. A level change that coincides with a scene change, a \
 deliberate music hit or a dramatic silence is fine; a dialogue line 8+ dB off the rest of the conversation, \
 background ambience that jumps on a cut inside one scene, audio that cuts mid-word, or a drop-out in the middle \
-of a scene are notes. Do not write notes about the episode's overall loudness (delivery normalises it); judge \
+of a scene are notes. AI-voiced episodes often have the ambience bed shift a little on cuts; only note a bed jump \
+when it is large and clearly audible inside one continuous scene, and at most once per episode. Do not write notes about the episode's overall loudness (delivery normalises it); judge \
 changes within the episode. Merge events that are the same problem; one note per real problem."""
 
 
