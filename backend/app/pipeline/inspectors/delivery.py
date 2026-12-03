@@ -34,9 +34,9 @@ class DeliveryReview(BaseModel):
 SYSTEM = STRATEGIST + """
 
 Your task now is VOICE AND DELIVERY. These episodes use AI-generated voices, and strategists catch delivery that \
-sounds synthetic or wrong for the moment: "speaks like AI, no pauses", "voice robotic", "too fast, not clear \
-what she is saying", "VO needs to be louder, we must hear it fully", "her name is not clearly heard", "voice too \
-positive, should be more concerned", "wrong intonation", "should sound more angry".
+sounds synthetic or wrong for the moment: a machine-read line with no breaths or pauses, a flat robotic voice, a \
+line rushed so fast it is hard to follow, a voice-over too quiet to hear in full, a key word lost under the music, \
+a cheerful tone over a worried moment, the wrong intonation, not enough anger where the scene needs it.
 
 You cannot hear the audio, so every line comes with measurements:
 - pitch_range_st / pitch_sd_st: how much the pitch moves (semitones). Natural dramatic speech usually spans \

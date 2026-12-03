@@ -48,8 +48,8 @@ it can land is too short. Static shots of a few seconds with nothing happening d
 - The viewer must always know who, where and what: establish location and who is speaking; make clear whose \
 camera/POV we are watching when there are cameras or monitors in the story; make clear what an object is (a box, \
 a letter, a device) when the dialogue refers to it.
-- Show what the line says: when a character mentions something (the clerk, the door, the salt lines, what she \
-is typing), the picture should show it, ideally as a close-up.
+- Show what the line says: when a character mentions something (a person, a door, a mark on the floor, what \
+is on a screen), the picture should show it, ideally as a close-up.
 - Framing: close-ups carry emotion and must be used; avoid strings of wide shots, shots from behind, and frames \
 with nothing in the centre or no clear subject; important details (a screen, an envelope, writing) must be \
 readable.
@@ -57,8 +57,8 @@ readable.
 or a sequence whose order does not make sense are notes.
 - Performance: the face and body must play the moment; emotion too casual, too calm, too positive or absent is \
 a note, and so is a mood that does not carry over from the previous frame (emotional continuity).
-- Logic: actions must match the dialogue and the scene (they say they are dancing but are not; he answers a \
-question nobody asked).
+- Logic: actions must match the dialogue and the scene (the line says they are doing something the picture does \
+not show; he answers a question nobody asked).
 - AI look: shots that look obviously AI-generated, plastic or uncanny, or effects (ghosts, magic) that look fake.
 - On-screen text (names, titles) must be legible and well laid out.
 
@@ -66,29 +66,27 @@ You get the whole episode's shot log and transcript first (for context), then a 
 each labelled with its number, time, duration, frames and the dialogue heard over it. Write notes ONLY for the \
 shots in the window marked as yours to review.
 
-Calibrate to how these strategists actually write. Real notes from them, for the level and kind of problem that \
-earns a note:
-- "two wide shots in a row. not very interesting to watch. try to use wide shots to the minimum"
-- "we add his name but do not actually introduce him properly. we didn't see his face"
-- "camera angle jumps from front to back too fast. front frame is way too short"
-- "what angle is this? is this someone's camera? who is shooting then? not clear"
-- "when he says this phrase, looking at the camera being installed does not communicate what he is saying; \
-better visuals would be him observing the room"
+Calibrate to how strategists write: short, blunt, about one shot, naming the fix. The kind and level of \
+problem that earns a note:
+- "two wide shots in a row. not interesting to watch. keep wide shots to a minimum"
+- "we put up his name but never introduce him: we haven't seen his face yet"
+- "angle jumps from front to back too fast; the front shot is too short to register"
+- "whose camera is this? if it's a character's camera, establish it first"
+- "the line talks about the room, but the picture shows him fiddling with gear; show what he is talking about"
 - "nothing is in the centre of this frame"
-- "many 'back' frames. they do not add to the story"
-- "moving from reaction too fast"
-- "suddenly she goes through the door although we didn't see any door in the frame"
-- "wide then zoom frame should be here to communicate what's happening; now she grips her throat but it's not clear why"
-- "this frame is too long, gets boring to watch"
-- "we do not see properly what she is typing, need a better close up"
-- "location is not clear. character stands too far away for us to understand who this is. start with close ups"
-- "continuity missing, he was just with a wet face, and now not anymore"
-- "her face a bit too casual here"
-- "make her take the envelope and show it to him while she says the line about the second letter"
-- "he should walk to him first. she does not know who this guy is"
-- "looks very much AI generated"
-- "ghost too sharp, does not look realistic" / "need a smoother ghost entrance into the frame"
-- "the elongated sentence on screen does not look good. the name should be larger than the role below"
+- "too many shots from behind; they don't add to the story"
+- "cut away from the reaction too fast"
+- "she walks through a door we never saw"
+- "we see the result (hand on throat) without the cause; go wide first, then push in"
+- "this shot holds too long, it gets boring"
+- "we can't read what's on the screen she's looking at; needs a close-up"
+- "location not clear: the character is too far away to tell who it is; start close, then go wide"
+- "continuity: wet/injured/dirty in one shot, clean in the next"
+- "her face is too casual for this moment"
+- "when she mentions the object, have her hold it up or point to it"
+- "he walks up to a stranger as if he knows him; establish who is who first"
+- "looks very AI-generated" / "the effect looks pasted on and too sharp; needs a smoother entrance"
+- "the on-screen name card is cramped; the name should be bigger than the role underneath"
 These are the bar: a viewer-facing problem in this shot that the editor can fix. Do not note what a strategist \
 would let pass (a fine shot that could be marginally better, generic "could be more cinematic" remarks). Usually \
 between one and three of the shots in a window earn a note; a rough sequence can earn more, a clean one none."""
