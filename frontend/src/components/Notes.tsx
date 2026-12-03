@@ -17,6 +17,10 @@ interface Props {
 }
 
 const SOURCE_LABEL: Record<string, string> = {
+  director: "director's pass",
+  delivery: "delivery (measured prosody)",
+  continuity_all: "continuity",
+  colour: "colour continuity",
   shot_log: "shot log",
   characters: "character gallery",
   continuity_objects: "continuity (props, set)",

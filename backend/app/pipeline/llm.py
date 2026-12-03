@@ -30,6 +30,30 @@ def client() -> anthropic.Anthropic:
     return _client
 
 
+class ServiceUnavailable(RuntimeError):
+    """The model service refused every request (no credit, bad key, account disabled)."""
+
+
+def _fatal_reason(e: Exception) -> str | None:
+    msg = str(e).lower()
+    if isinstance(e, (anthropic.AuthenticationError, anthropic.PermissionDeniedError)):
+        return "The Claude API key was rejected. Check ANTHROPIC_API_KEY on the server."
+    if isinstance(e, anthropic.BadRequestError) and ("credit balance" in msg or "billing" in msg):
+        return "The Claude API account has run out of credit, so the AI review could not run. Top up the account and upload again."
+    return None
+
+
+def preflight() -> None:
+    """One tiny request before the model stages, so a dead key or empty account fails fast and clearly."""
+    try:
+        client().messages.create(model=config.MODEL_FAST, max_tokens=1,
+                                 messages=[{"role": "user", "content": "ok"}])
+    except Exception as e:  # noqa: BLE001
+        reason = _fatal_reason(e)
+        if reason:
+            raise ServiceUnavailable(reason) from e
+
+
 @dataclass
 class Ledger:
     """Per-review token/cost/latency accounting, shown in the UI and the eval report."""
@@ -40,6 +64,7 @@ class Ledger:
     cost_usd: float = 0.0
     by_stage: dict[str, dict[str, float]] = field(default_factory=dict)
     failures: int = 0
+    fatal: str | None = None
     _lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
 
     def add(self, stage: str, model: str, usage: Any, seconds: float) -> None:
@@ -135,6 +160,7 @@ def call_structured(
         return resp.parsed_output
     except (anthropic.APIStatusError, anthropic.APIConnectionError, ValueError, json.JSONDecodeError) as e:
         ledger.failures += 1
+        ledger.fatal = ledger.fatal or _fatal_reason(e)
         print(f"[llm] {stage} failed: {type(e).__name__}: {str(e)[:300]}")
         return None
     except Exception as e:  # pydantic validation and anything unexpected

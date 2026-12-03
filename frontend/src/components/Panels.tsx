@@ -210,6 +210,7 @@ const STAGE_LABEL: Record<string, string> = {
   inspect: "Inspect",
   verify: "Second look",
   edit: "Final edit",
+  cuts: "Previous cut",
 };
 
 export function RunPanel({ result }: { result: Result }) {

@@ -103,6 +103,8 @@ def _run(jid: str, src: Path) -> None:
 
 def _friendly(e: Exception) -> str:
     msg = str(e)
+    if type(e).__name__ == "ServiceUnavailable":
+        return msg
     if "No video stream" in msg or "Invalid data" in msg or "ffprobe" in msg:
         return "This file could not be read as a video. Upload an MP4, MOV or WebM episode."
     return f"The review stopped: {type(e).__name__}: {msg[:300]}"

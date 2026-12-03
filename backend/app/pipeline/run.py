@@ -113,6 +113,7 @@ def review(src: Path, job_dir: Path, on_progress: ProgressFn | None = None,
     prev_cut: dict | None = None
 
     if llm.available():
+        llm.preflight()   # a dead key or empty account fails here, with a clear message, not as an empty review
         # -------------------------------------------------------- shot log
         stage("shot_log", "running")
         lip_f = pool.submit(_safe, lipsync.run, ctx, errors)
@@ -127,6 +128,8 @@ def review(src: Path, job_dir: Path, on_progress: ProgressFn | None = None,
             for f in futs:
                 cands += f.result()
         cands += lip_f.result()
+        if ledger.fatal:
+            raise llm.ServiceUnavailable(ledger.fatal)
         stage("inspect", "done", f"{len(cands)} candidate problems")
 
         # ---------------------------------------------------------- verify
