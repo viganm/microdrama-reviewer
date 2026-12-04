@@ -22,7 +22,7 @@ The usual approach is to hand a vision model the video and a prompt. That sees a
    specialists ────── character galleries · continuity · voice delivery · AI artifacts ·
                       lip-sync · text vs speech · audio · story (hook, pacing, cliffhanger)
                           ▼
-   second look on high-res evidence → selection with a strategist's proportion → edit
+   second look on high-res evidence → one note per shot → merge and grade severity
                           ▼
    previous cut (if any): earlier notes mapped by dialogue alignment → fixed / still there / cut
 ```
@@ -106,9 +106,9 @@ LLM_CACHE_DIR=eval/cache .venv/bin/python eval/run_bench.py --tag v3
 
 Strategist notes go in `eval/ground_truth/<name>.json` as `{"video": "...", "notes": [{"t", "category", "description", "severity"}]}`, and `run_bench.py` picks them up automatically.
 
-## Results so far
+## Results
 
-On the defect-injection benchmark (4 episodes, 32 planted problems), Slate found 20/32 (62%) and the one-prompt baseline found 8/32 (25%). Mean timecode error was 0.3 s against 1.1 s. Cost and time are about $1.50 and 2 minutes per episode. Raw scores are in `eval/results-*.json`, and the details are in [WRITEUP.md](WRITEUP.md).
+The studio sent 12 example cuts with 143 strategist notes. Slate was tuned on 4 cuts and tested on held-out cuts it had never seen. On the 4 held-out cuts that carry most of the held-out notes, Slate finds **33% of the strategist notes (15/45)**. The one-prompt approach on the same model finds 9% (4/45). Slate writes about 64 notes per episode, and timecodes sit on exact frames. Method, cost, false positives and what it still misses are in [WRITEUP.md](WRITEUP.md).
 
 ## Layout
 

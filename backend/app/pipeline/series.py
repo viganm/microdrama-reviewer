@@ -82,7 +82,7 @@ def _load(d: Path) -> dict | None:
 
 
 def _canonical(name: str, data: dict) -> str:
-    """Cast file names differ in case/detail from the bible ('ELIAS VALE' vs 'Elias Vale — field lead')."""
+    """Cast file names differ in case/detail from the bible ('JON REED' vs 'Jon Reed — night guard')."""
     n = name.strip().lower()
     for c in data.get("characters", []):
         full = c["name"].lower()

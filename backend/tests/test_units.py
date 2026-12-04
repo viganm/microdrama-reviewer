@@ -30,6 +30,6 @@ def test_similarity_detects_same_episode():
 
 
 def test_cast_names_follow_the_bible():
-    data = {"characters": [{"name": "Elias Vale — field lead / host"}, {"name": "The Siren"}]}
-    assert series._canonical("ELIAS VALE", data) == "Elias Vale"
-    assert series._canonical("siren", data) == "The Siren"
+    data = {"characters": [{"name": "Jon Reed — night guard / narrator"}, {"name": "The Ferryman"}]}
+    assert series._canonical("JON REED", data) == "Jon Reed"
+    assert series._canonical("ferryman", data) == "The Ferryman"
